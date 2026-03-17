@@ -1,0 +1,5 @@
+{
+  "name": "TripFlow",
+  "description": "A modern trip planning app with Excel template support, Kanban planning, and a live itinerary timeline.",
+  "requestFramePermissions": []
+}
