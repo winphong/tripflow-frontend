@@ -12,24 +12,30 @@ import {
   DragStartEvent,
   DragOverlay,
 } from '@dnd-kit/core';
-import { 
-  arrayMove, 
-  sortableKeyboardCoordinates, 
+import {
+  arrayMove,
+  sortableKeyboardCoordinates,
 } from '@dnd-kit/sortable';
 import { useCallback } from 'react';
-import { 
-  Download, 
-  LayoutDashboard, 
-  Kanban as KanbanIcon, 
-  ListTodo, 
-  Plus, 
+import {
+  Download,
+  LayoutDashboard,
+  Kanban as KanbanIcon,
+  ListTodo,
+  Plus,
   Navigation,
   Menu,
   X,
+  CalendarDays,
+  LogOut,
+  ArrowLeft,
+  Sun,
+  Moon,
+  Users,
 } from 'lucide-react';
 import { format, parse } from 'date-fns';
-import { TripItem, DayPlan, AppView } from './types';
-import { downloadExcelTemplate,  } from './utils/excel';
+import { TripItem, DayPlan, AppView, User, Trip } from './types';
+import { downloadExcelTemplate } from './utils/excel';
 import * as api from './api';
 import { cn } from './utils/cn';
 
@@ -39,24 +45,143 @@ import { TripItemForm } from './components/TripItemForm';
 import { KanbanColumn } from './components/KanbanColumn';
 import { TimelineItem } from './components/TimelineItem';
 import { DayMap } from './components/DayMap';
+import { TripSetupModal } from './components/TripSetupModal';
+import { LoginScreen } from './components/LoginScreen';
+import { TripSelectionScreen } from './components/TripSelectionScreen';
+import { InviteModal } from './components/InviteModal';
+
+type AppScreen = 'loading' | 'login' | 'trips' | 'app';
+
+function parseHash(): { tripId?: string; view?: AppView } {
+  const hash = window.location.hash.slice(1);
+  const [tripId, view] = hash.split('/');
+  const validViews: AppView[] = ['overview', 'planning', 'itinerary'];
+  return {
+    tripId: tripId || undefined,
+    view: validViews.includes(view as AppView) ? (view as AppView) : undefined,
+  };
+}
 
 export default function App() {
+  const [appScreen, setAppScreen] = useState<AppScreen>('loading');
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [currentTrip, setCurrentTrip] = useState<Trip | null>(null);
+  const [trips, setTrips] = useState<Trip[]>([]);
+
   const [view, setView] = useState<AppView>('planning');
   const [currentTime, setCurrentTime] = useState(new Date());
   const [activeId, setActiveId] = useState<string | null>(null);
   const [editingItem, setEditingItem] = useState<{ dayId?: string, item: Partial<TripItem> } | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  
-  const [days, setDays] = useState<DayPlan[]>([]);
+  const [showTripSetup, setShowTripSetup] = useState(false);
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [isDark, setIsDark] = useState(() => localStorage.getItem('tripflow_theme') !== 'light');
 
   useEffect(() => {
-    api.fetchDays().then(setDays).catch(console.error);
+    document.documentElement.classList.toggle('light', !isDark);
+    localStorage.setItem('tripflow_theme', isDark ? 'dark' : 'light');
+  }, [isDark]);
+
+  // Sync URL hash with active trip + view
+  useEffect(() => {
+    if (appScreen === 'app' && currentTrip) {
+      history.replaceState(null, '', `#${currentTrip.id}/${view}`);
+    } else if (appScreen === 'trips' || appScreen === 'login') {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  }, [view, currentTrip, appScreen]);
+
+  const [days, setDays] = useState<DayPlan[]>([]);
+
+  // Register unauthorized handler
+  useEffect(() => {
+    api.setUnauthorizedHandler(() => {
+      handleLogout();
+    });
   }, []);
+
+  // Init: read token from localStorage
+  useEffect(() => {
+    const token = localStorage.getItem('tripflow_token');
+    const userJson = localStorage.getItem('tripflow_user');
+    if (token && userJson) {
+      try {
+        const user = JSON.parse(userJson) as User;
+        setCurrentUser(user);
+        api.fetchTrips()
+          .then(t => {
+            setTrips(t);
+            const { tripId, view: hashView } = parseHash();
+            const trip = tripId ? t.find(tr => tr.id === tripId) : undefined;
+            if (trip) {
+              setCurrentTrip(trip);
+              setView(hashView ?? 'planning');
+              setAppScreen('app');
+            } else {
+              setAppScreen('trips');
+            }
+          })
+          .catch(() => {
+            // Token invalid/expired
+            localStorage.removeItem('tripflow_token');
+            localStorage.removeItem('tripflow_user');
+            setAppScreen('login');
+          });
+      } catch {
+        setAppScreen('login');
+      }
+    } else {
+      setAppScreen('login');
+    }
+  }, []);
+
+  // Fetch days when trip changes
+  useEffect(() => {
+    if (!currentTrip) return;
+    api.fetchDays(currentTrip.id).then(setDays).catch(console.error);
+  }, [currentTrip]);
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 60000);
     return () => clearInterval(timer);
   }, []);
+
+  const handleLoginSuccess = (user: User, token: string) => {
+    localStorage.setItem('tripflow_token', token);
+    localStorage.setItem('tripflow_user', JSON.stringify(user));
+    setCurrentUser(user);
+    api.fetchTrips()
+      .then(t => { setTrips(t); setAppScreen('trips'); })
+      .catch(console.error);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('tripflow_token');
+    localStorage.removeItem('tripflow_user');
+    setCurrentUser(null);
+    setCurrentTrip(null);
+    setTrips([]);
+    setDays([]);
+    setAppScreen('login');
+  };
+
+  const handleSelectTrip = (trip: Trip) => {
+    setCurrentTrip(trip);
+    setView('planning');
+    setDays([]);
+    setAppScreen('app');
+  };
+
+  const handleTripCreated = (trip: Trip) => {
+    setTrips(prev => [...prev, trip]);
+    handleSelectTrip(trip);
+  };
+
+  const handleBackToTrips = () => {
+    setCurrentTrip(null);
+    setDays([]);
+    setAppScreen('trips');
+  };
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -78,13 +203,17 @@ export default function App() {
   const daysRef = useRef(days);
   useEffect(() => { daysRef.current = days; }, [days]);
 
+  const dragOriginDayRef = useRef<string | null>(null);
+
   const findContainer = useCallback((id: string) => {
     if (daysRef.current.some(d => d.id === id)) return id;
     return daysRef.current.find(d => d.items.some(i => i.id === id))?.id;
   }, []);
 
   const handleDragStart = useCallback((event: DragStartEvent) => {
-    setActiveId(event.active.id as string);
+    const id = event.active.id as string;
+    setActiveId(id);
+    dragOriginDayRef.current = daysRef.current.find(d => d.items.some(i => i.id === id))?.id ?? null;
   }, []);
 
   const handleDragOver = useCallback((event: DragOverEvent) => {
@@ -112,7 +241,7 @@ export default function App() {
 
       let newIndex;
       const isOverContainer = prev.some(d => d.id === overId);
-      
+
       if (isOverContainer) {
         newIndex = overItems.length;
       } else {
@@ -121,7 +250,6 @@ export default function App() {
         newIndex = overIndex >= 0 ? overIndex + modifier : overItems.length;
       }
 
-      // Avoid redundant state updates if the item is already in the correct position
       if (overDay.items[newIndex]?.id === activeId) return prev;
 
       return prev.map(d => {
@@ -140,6 +268,9 @@ export default function App() {
 
   const handleDragEnd = useCallback((event: DragEndEvent) => {
     const { active, over } = event;
+    const originalDayId = dragOriginDayRef.current;
+    dragOriginDayRef.current = null;
+
     if (!over) {
       setActiveId(null);
       return;
@@ -166,17 +297,28 @@ export default function App() {
         return prev;
       });
     }
+
+    // Persist cross-day move to backend
+    if (originalDayId && activeContainer && originalDayId !== activeContainer && currentTrip) {
+      const item = daysRef.current.find(d => d.id === activeContainer)?.items.find(i => i.id === activeId);
+      if (item) {
+        api.createItem(currentTrip.id, activeContainer, item).catch(console.error);
+        api.deleteItem(currentTrip.id, originalDayId, activeId).catch(console.error);
+      }
+    }
+
     setActiveId(null);
-  }, [findContainer]);
+  }, [findContainer, currentTrip]);
 
   const saveItem = (dayId: string | undefined, item: Partial<TripItem>) => {
+    if (!currentTrip) return;
     if (item.id) {
       setDays(prev => prev.map(d => ({
         ...d,
         items: d.items.map(i => i.id === item.id ? { ...i, ...item } as TripItem : i)
       })));
       const existingDayId = dayId ?? days.find(d => d.items.some(i => i.id === item.id))?.id;
-      if (existingDayId) api.updateItem(existingDayId, item.id, item).catch(console.error);
+      if (existingDayId) api.updateItem(currentTrip.id, existingDayId, item.id, item).catch(console.error);
     } else {
       const newItem = {
         ...item,
@@ -190,26 +332,83 @@ export default function App() {
       } else {
         setDays(prev => {
           const newDays = [...prev];
-          newDays[0].items.push(newItem);
+          newDays[0]?.items.push(newItem);
           return newDays;
         });
       }
-      if (targetDayId) api.createItem(targetDayId, newItem).catch(console.error);
+      if (targetDayId) api.createItem(currentTrip.id, targetDayId, newItem).catch(console.error);
     }
     setEditingItem(null);
   };
 
   const deleteItem = (id: string) => {
+    if (!currentTrip) return;
     const dayId = days.find(d => d.items.some(i => i.id === id))?.id;
     setDays(prev => prev.map(d => ({
       ...d,
       items: d.items.filter(i => i.id !== id)
     })));
-    if (dayId) api.deleteItem(dayId, id).catch(console.error);
+    if (dayId) api.deleteItem(currentTrip.id, dayId, id).catch(console.error);
   };
+
+  const handleTripSetup = async (newDays: Omit<DayPlan, 'items'>[]) => {
+    if (!currentTrip) return;
+
+    const newDates = new Set(newDays.map(d => d.date));
+    const existingDates = new Set(days.map(d => d.date));
+
+    const toAdd = newDays.filter(d => !existingDates.has(d.date));
+    const toRemove = days.filter(d => !newDates.has(d.date));
+
+    // Optimistic UI: keep unchanged days, append new ones (empty), remove deleted ones
+    setDays(prev => [
+      ...prev.filter(d => newDates.has(d.date)),
+      ...toAdd.map(d => ({ ...d, items: [] as DayPlan['items'] })),
+    ].sort((a, b) => a.date.localeCompare(b.date)));
+
+    setShowTripSetup(false);
+
+    await Promise.all([
+      ...toAdd.map(d => api.createDay(currentTrip.id, d.date).catch(console.error)),
+      ...toRemove.map(d => api.deleteDay(currentTrip.id, d.id).catch(console.error)),
+    ]);
+
+    // Sync with server to get accurate state
+    api.fetchDays(currentTrip.id).then(setDays).catch(console.error);
+  };
+
+  const canEdit = currentTrip?.role !== 'viewer';
 
   const activeItem = activeId ? days.flatMap(d => d.items).find(i => i.id === activeId) : null;
 
+  // --- Screen routing ---
+
+  if (appScreen === 'loading') {
+    return (
+      <div className="flex h-screen bg-zinc-950 items-center justify-center">
+        <div className="w-8 h-8 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin" />
+      </div>
+    );
+  }
+
+  if (appScreen === 'login') {
+    return <LoginScreen onSuccess={handleLoginSuccess} />;
+  }
+
+  if (appScreen === 'trips') {
+    return (
+      <TripSelectionScreen
+        user={currentUser!}
+        trips={trips}
+        onSelectTrip={handleSelectTrip}
+        onTripCreated={handleTripCreated}
+        onTripsRefresh={() => api.fetchTrips().then(setTrips).catch(console.error)}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
+  // appScreen === 'app'
   return (
     <div className="flex h-screen bg-zinc-950 text-zinc-100 font-sans selection:bg-emerald-500/30">
       {/* Sidebar */}
@@ -221,31 +420,60 @@ export default function App() {
             </div>
             <h1 className="text-xl font-bold tracking-tight">TripFlow</h1>
           </div>
-          
+
           <nav className="space-y-1">
-            <SidebarItem 
-              icon={<LayoutDashboard size={20} />} 
-              label="Overview" 
-              active={view === 'overview'} 
-              onClick={() => setView('overview')} 
+            <SidebarItem
+              icon={<LayoutDashboard size={20} />}
+              label="Overview"
+              active={view === 'overview'}
+              onClick={() => setView('overview')}
             />
-            <SidebarItem 
-              icon={<KanbanIcon size={20} />} 
-              label="Planning" 
-              active={view === 'planning'} 
-              onClick={() => setView('planning')} 
+            <SidebarItem
+              icon={<KanbanIcon size={20} />}
+              label="Planning"
+              active={view === 'planning'}
+              onClick={() => setView('planning')}
             />
-            <SidebarItem 
-              icon={<ListTodo size={20} />} 
-              label="Itinerary" 
-              active={view === 'itinerary'} 
-              onClick={() => setView('itinerary')} 
+            <SidebarItem
+              icon={<ListTodo size={20} />}
+              label="Itinerary"
+              active={view === 'itinerary'}
+              onClick={() => setView('itinerary')}
             />
           </nav>
         </div>
-        
-        <div className="mt-auto p-6 border-t border-white/5">
-          <button 
+
+        {/* Current trip info */}
+        <div className="px-6 py-4 border-t border-white/5">
+          <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1">Current Trip</p>
+          <p className="text-sm font-semibold text-white truncate">{currentTrip?.name}</p>
+          <button
+            onClick={handleBackToTrips}
+            className="flex items-center gap-1.5 text-xs text-zinc-500 hover:text-emerald-400 transition-colors mt-2"
+          >
+            <ArrowLeft size={12} />
+            Change Trip
+          </button>
+        </div>
+
+        <div className="mt-auto p-6 border-t border-white/5 space-y-3">
+          <button
+            onClick={() => setShowTripSetup(true)}
+            className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full"
+          >
+            <CalendarDays size={16} />
+            <span>{days.length > 0 ? 'Edit Trip Dates' : 'Set Up Trip'}</span>
+          </button>
+          {(!currentTrip?.role || currentTrip.role === 'owner') && (
+            <button
+              onClick={() => setShowInviteModal(true)}
+              className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full"
+            >
+              <Users size={16} />
+              <span>Members</span>
+            </button>
+          )}
+          <button
             onClick={downloadExcelTemplate}
             className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full"
           >
@@ -271,27 +499,48 @@ export default function App() {
                 <X size={20} />
               </button>
             </div>
-            
+
             <nav className="space-y-2">
-              <SidebarItem 
-                icon={<LayoutDashboard size={20} />} 
-                label="Overview" 
-                active={view === 'overview'} 
-                onClick={() => { setView('overview'); setIsMobileMenuOpen(false); }} 
+              <SidebarItem
+                icon={<LayoutDashboard size={20} />}
+                label="Overview"
+                active={view === 'overview'}
+                onClick={() => { setView('overview'); setIsMobileMenuOpen(false); }}
               />
-              <SidebarItem 
-                icon={<KanbanIcon size={20} />} 
-                label="Planning" 
-                active={view === 'planning'} 
-                onClick={() => { setView('planning'); setIsMobileMenuOpen(false); }} 
+              <SidebarItem
+                icon={<KanbanIcon size={20} />}
+                label="Planning"
+                active={view === 'planning'}
+                onClick={() => { setView('planning'); setIsMobileMenuOpen(false); }}
               />
-              <SidebarItem 
-                icon={<ListTodo size={20} />} 
-                label="Itinerary" 
-                active={view === 'itinerary'} 
-                onClick={() => { setView('itinerary'); setIsMobileMenuOpen(false); }} 
+              <SidebarItem
+                icon={<ListTodo size={20} />}
+                label="Itinerary"
+                active={view === 'itinerary'}
+                onClick={() => { setView('itinerary'); setIsMobileMenuOpen(false); }}
               />
             </nav>
+
+            <div className="mt-6 pt-6 border-t border-white/5 space-y-3">
+              <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Current Trip</p>
+              <p className="text-sm font-semibold text-white">{currentTrip?.name}</p>
+              {(!currentTrip?.role || currentTrip.role === 'owner') && (
+                <button
+                  onClick={() => { setShowInviteModal(true); setIsMobileMenuOpen(false); }}
+                  className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors"
+                >
+                  <Users size={14} />
+                  Members
+                </button>
+              )}
+              <button
+                onClick={() => { handleBackToTrips(); setIsMobileMenuOpen(false); }}
+                className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors"
+              >
+                <ArrowLeft size={14} />
+                Change Trip
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -301,7 +550,7 @@ export default function App() {
         {/* Header */}
         <header className="h-16 border-b border-white/5 flex items-center justify-between px-6 bg-zinc-900/30 backdrop-blur-md sticky top-0 z-30">
           <div className="flex items-center gap-4">
-            <button 
+            <button
               onClick={() => setIsMobileMenuOpen(true)}
               className="md:hidden p-2 -ml-2 text-zinc-400 hover:text-white"
             >
@@ -309,26 +558,32 @@ export default function App() {
             </button>
             <h2 className="text-lg font-semibold capitalize">{view}</h2>
           </div>
-          
-          <div className="flex items-center gap-4">
-            <div className="hidden sm:flex -space-x-2">
-              {[1, 2, 3].map(i => (
-                <img 
-                  key={i}
-                  src={`https://picsum.photos/seed/user${i}/32/32`}
-                  className="w-8 h-8 rounded-full border-2 border-zinc-900"
-                  alt="User"
-                  referrerPolicy="no-referrer"
-                />
-              ))}
-            </div>
-            <button 
-              onClick={() => setEditingItem({ item: {} })}
-              className="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 px-4 py-2 rounded-lg text-sm font-bold transition-all flex items-center gap-2 shadow-lg shadow-emerald-500/20"
+
+          <div className="flex items-center gap-3">
+            <span className="hidden sm:block text-sm text-zinc-500">{currentUser?.email}</span>
+            <button
+              onClick={() => setIsDark(d => !d)}
+              className="p-2 text-zinc-400 hover:text-white transition-colors rounded-lg hover:bg-white/5"
+              title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
             >
-              <Plus size={18} />
-              <span className="hidden sm:inline">Add Item</span>
+              {isDark ? <Sun size={18} /> : <Moon size={18} />}
             </button>
+            <button
+              onClick={handleLogout}
+              className="p-2 text-zinc-400 hover:text-white transition-colors rounded-lg hover:bg-white/5"
+              title="Logout"
+            >
+              <LogOut size={18} />
+            </button>
+            {canEdit && (
+              <button
+                onClick={() => setEditingItem({ item: {} })}
+                className="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 px-4 py-2 rounded-lg text-sm font-bold transition-all flex items-center gap-2 shadow-lg shadow-emerald-500/20"
+              >
+                <Plus size={18} />
+                <span className="hidden sm:inline">Add Item</span>
+              </button>
+            )}
           </div>
         </header>
 
@@ -350,7 +605,7 @@ export default function App() {
                   <p className="text-3xl font-bold font-mono">{format(currentTime, 'HH:mm')}</p>
                 </div>
               </div>
-              
+
               <div className="bg-zinc-900/50 border border-white/5 rounded-2xl overflow-hidden h-[400px]">
                 <DayMap items={days.flatMap(d => d.items)} />
               </div>
@@ -365,13 +620,32 @@ export default function App() {
               onDragOver={handleDragOver}
               onDragEnd={handleDragEnd}
             >
+              {days.length === 0 && (
+                <div className="flex flex-col items-center justify-center h-full min-h-[400px] gap-4 text-center">
+                  <div className="w-16 h-16 rounded-2xl bg-zinc-900 border border-white/5 flex items-center justify-center">
+                    <CalendarDays size={28} className="text-zinc-600" />
+                  </div>
+                  <div>
+                    <p className="text-zinc-300 font-semibold mb-1">No days set up yet</p>
+                    <p className="text-zinc-600 text-sm">Choose a start and end date to generate your days</p>
+                  </div>
+                  <button
+                    onClick={() => setShowTripSetup(true)}
+                    className="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 px-5 py-2.5 rounded-xl text-sm font-bold transition-all shadow-lg shadow-emerald-500/20 flex items-center gap-2"
+                  >
+                    <CalendarDays size={16} />
+                    Set Up Trip Days
+                  </button>
+                </div>
+              )}
               <div className="flex gap-6 pb-8 min-h-full overflow-x-auto">
                 {days.map((day) => (
-                  <KanbanColumn 
-                    key={day.id} 
-                    day={day} 
+                  <KanbanColumn
+                    key={day.id}
+                    day={day}
                     onAddItem={(dayId) => setEditingItem({ dayId, item: {} })}
                     onEditItem={(item) => setEditingItem({ dayId: day.id, item })}
+                    canEdit={canEdit}
                   />
                 ))}
               </div>
@@ -406,17 +680,18 @@ export default function App() {
                       <p className="text-sm text-zinc-400">{day.items.length} items planned</p>
                     </div>
                   </div>
-                  
+
                   <div className="space-y-4 ml-6 pl-10 border-l border-white/5">
                     {day.items.map((item) => {
-                      const isCurrent = false; // Simplified for now
+                      const isCurrent = false;
                       return (
-                        <TimelineItem 
-                          key={item.id} 
-                          item={item} 
+                        <TimelineItem
+                          key={item.id}
+                          item={item}
                           isCurrent={isCurrent}
                           onEdit={() => setEditingItem({ dayId: day.id, item })}
                           onDelete={() => deleteItem(item.id)}
+                          canEdit={canEdit}
                         />
                       );
                     })}
@@ -429,21 +704,21 @@ export default function App() {
 
         {/* Mobile Bottom Nav */}
         <nav className="md:hidden h-16 border-t border-white/5 bg-zinc-900/80 backdrop-blur-lg flex items-center justify-around px-2">
-          <button 
+          <button
             onClick={() => setView('overview')}
             className={cn("flex flex-col items-center gap-1 px-4 py-1 rounded-xl transition-colors", view === 'overview' ? "text-emerald-400" : "text-zinc-500")}
           >
             <LayoutDashboard size={20} />
             <span className="text-[10px] font-medium">Overview</span>
           </button>
-          <button 
+          <button
             onClick={() => setView('planning')}
             className={cn("flex flex-col items-center gap-1 px-4 py-1 rounded-xl transition-colors", view === 'planning' ? "text-emerald-400" : "text-zinc-500")}
           >
             <KanbanIcon size={20} />
             <span className="text-[10px] font-medium">Planning</span>
           </button>
-          <button 
+          <button
             onClick={() => setView('itinerary')}
             className={cn("flex flex-col items-center gap-1 px-4 py-1 rounded-xl transition-colors", view === 'itinerary' ? "text-emerald-400" : "text-zinc-500")}
           >
@@ -453,12 +728,29 @@ export default function App() {
         </nav>
       </main>
 
+      {/* Invite Modal */}
+      {showInviteModal && currentTrip && (
+        <InviteModal
+          tripId={currentTrip.id}
+          onClose={() => setShowInviteModal(false)}
+        />
+      )}
+
+      {/* Trip Setup Modal */}
+      {showTripSetup && (
+        <TripSetupModal
+          onConfirm={handleTripSetup}
+          onCancel={() => setShowTripSetup(false)}
+          existingDays={days}
+        />
+      )}
+
       {/* Item Form Modal */}
       {editingItem && (
-        <TripItemForm 
-          item={editingItem.item} 
-          onSave={(item) => saveItem(editingItem.dayId, item)} 
-          onCancel={() => setEditingItem(null)} 
+        <TripItemForm
+          item={editingItem.item}
+          onSave={(item) => saveItem(editingItem.dayId, item)}
+          onCancel={() => setEditingItem(null)}
           onDelete={editingItem.item.id ? (id) => {
             deleteItem(id);
             setEditingItem(null);

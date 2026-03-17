@@ -17,6 +17,23 @@ export const TripItemForm = ({
 }: TripItemFormProps) => {
   const [formData, setFormData] = useState<Partial<TripItem>>(item);
 
+  const extractPlaceFromUrl = (url: string): string | null => {
+    // /maps/place/Place+Name/@ — most common share link
+    const placeMatch = url.match(/\/maps\/place\/([^/@]+)/);
+    if (placeMatch) return decodeURIComponent(placeMatch[1].replace(/\+/g, ' '));
+
+    // /maps/search/Query/
+    const searchMatch = url.match(/\/maps\/search\/([^/]+)/);
+    if (searchMatch) return decodeURIComponent(searchMatch[1].replace(/\+/g, ' '));
+
+    // ?q=Name (only when not lat,lng format)
+    const qMatch = url.match(/[?&]q=([^&]+)/);
+    if (qMatch && !/^-?\d+\.\d+,-?\d+\.\d+$/.test(qMatch[1]))
+      return decodeURIComponent(qMatch[1].replace(/\+/g, ' '));
+
+    return null;
+  };
+
   const extractCoordsFromUrl = (url: string) => {
     if (!url) return null;
     
@@ -47,8 +64,13 @@ export const TripItemForm = ({
   const handleSyncCoords = () => {
     if (!formData.mapLink) return;
     const coords = extractCoordsFromUrl(formData.mapLink);
-    if (coords) {
-      setFormData(prev => ({ ...prev, lat: coords.lat, lng: coords.lng }));
+    const place = extractPlaceFromUrl(formData.mapLink);
+    if (coords || place) {
+      setFormData(prev => ({
+        ...prev,
+        ...(coords && { lat: coords.lat, lng: coords.lng }),
+        ...(place && !prev.location && { location: place }),
+      }));
     } else {
       alert("Could not find coordinates in this link. Try a full Google Maps URL (e.g. containing '@lat,lng').");
     }
@@ -133,7 +155,15 @@ export const TripItemForm = ({
                 placeholder="https://maps.google.com/..."
                 className="flex-1 px-3 py-2 bg-zinc-800 border border-white/5 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all"
                 value={formData.mapLink || ''}
-                onChange={e => setFormData({ ...formData, mapLink: e.target.value })}
+                onChange={e => {
+                  const url = e.target.value;
+                  const place = extractPlaceFromUrl(url);
+                  setFormData(prev => ({
+                    ...prev,
+                    mapLink: url,
+                    ...(!prev.location && place ? { location: place } : {}),
+                  }));
+                }}
               />
               <button
                 type="button"

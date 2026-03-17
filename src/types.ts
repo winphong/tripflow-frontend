@@ -16,4 +16,34 @@ export interface DayPlan {
   items: TripItem[];
 }
 
+export interface User {
+  id: string;
+  email: string;
+}
+
+export interface Trip {
+  id: string;
+  name: string;
+  createdAt: string;
+  role?: 'owner' | 'collaborator' | 'viewer';
+}
+
+export interface TripInvite {
+  id: string;
+  tripId: string;
+  invitedBy: string;
+  email: string;
+  role: 'viewer' | 'collaborator';
+  status: 'pending' | 'accepted';
+  userId: string | null;
+  createdAt: string;
+  respondedAt: string | null;
+  tripName?: string; // only present on GET /api/invites
+}
+
+export interface AuthResponse {
+  token: string;
+  user: User;
+}
+
 export type AppView = 'overview' | 'planning' | 'itinerary';

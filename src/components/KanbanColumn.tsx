@@ -10,13 +10,15 @@ interface KanbanColumnProps {
   day: DayPlan;
   onAddItem: (dayId: string) => void;
   onEditItem: (item: TripItem) => void;
+  canEdit: boolean;
   key?: string | number;
 }
 
 export const KanbanColumn = React.memo(({
   day,
   onAddItem,
-  onEditItem
+  onEditItem,
+  canEdit,
 }: KanbanColumnProps) => {
   const { setNodeRef } = useDroppable({
     id: day.id,
@@ -40,17 +42,19 @@ export const KanbanColumn = React.memo(({
       <div className="flex-1 overflow-y-auto scrollbar-hide">
         <SortableContext items={day.items.map(i => i.id)} strategy={verticalListSortingStrategy}>
           {day.items.map((item) => (
-            <SortableItem key={item.id} item={item} onEdit={onEditItem} />
+            <SortableItem key={item.id} item={item} onEdit={onEditItem} canEdit={canEdit} />
           ))}
         </SortableContext>
-        
-        <button 
-          onClick={() => onAddItem(day.id)}
-          className="w-full py-3 border-2 border-dashed border-white/5 rounded-xl text-zinc-500 hover:text-zinc-300 hover:border-white/10 transition-all flex items-center justify-center gap-2 text-sm font-medium"
-        >
-          <Plus size={16} />
-          Add Item
-        </button>
+
+        {canEdit && (
+          <button
+            onClick={() => onAddItem(day.id)}
+            className="w-full py-3 border-2 border-dashed border-white/5 rounded-xl text-zinc-500 hover:text-zinc-300 hover:border-white/10 transition-all flex items-center justify-center gap-2 text-sm font-medium"
+          >
+            <Plus size={16} />
+            Add Item
+          </button>
+        )}
       </div>
     </div>
   );

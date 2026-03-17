@@ -9,10 +9,11 @@ interface TimelineItemProps {
   isCurrent: boolean;
   onEdit: () => void;
   onDelete: () => void;
+  canEdit: boolean;
   key?: string | number;
 }
 
-export const TimelineItem = ({ item, isCurrent, onEdit, onDelete }: TimelineItemProps) => (
+export const TimelineItem = ({ item, isCurrent, onEdit, onDelete, canEdit }: TimelineItemProps) => (
   <div className="relative pl-8 pb-10 last:pb-0 group">
     {/* Line */}
     <div className="absolute left-[11px] top-0 bottom-0 w-[2px] bg-white/5 group-last:bottom-auto" />
@@ -63,20 +64,22 @@ export const TimelineItem = ({ item, isCurrent, onEdit, onDelete }: TimelineItem
           </div>
         </div>
         
-        <div className="flex items-center gap-2">
-          <button 
-            onClick={onEdit}
-            className="p-2 text-zinc-500 hover:text-white hover:bg-white/5 rounded-lg transition-colors text-sm font-medium"
-          >
-            Edit
-          </button>
-          <button 
-            onClick={onDelete}
-            className="p-2 text-zinc-500 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors text-sm font-medium"
-          >
-            Delete
-          </button>
-        </div>
+        {canEdit && (
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onEdit}
+              className="p-2 text-zinc-500 hover:text-white hover:bg-white/5 rounded-lg transition-colors text-sm font-medium"
+            >
+              Edit
+            </button>
+            <button
+              onClick={onDelete}
+              className="p-2 text-zinc-500 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors text-sm font-medium"
+            >
+              Delete
+            </button>
+          </div>
+        )}
 
         {item.notes && (
           <div className="md:w-1/3 bg-white/5 rounded-xl p-3 border border-white/5 italic text-sm text-zinc-400">

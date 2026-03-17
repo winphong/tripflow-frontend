@@ -12,6 +12,23 @@
   }
 }
 
+/* Light mode: invert the zinc color scale so all hardcoded dark classes flip to light equivalents */
+html.light {
+  --color-zinc-50:  oklch(0.145 0.004 285.823);
+  --color-zinc-100: oklch(0.21 0.006 285.885);
+  --color-zinc-200: oklch(0.274 0.006 286.033);
+  --color-zinc-300: oklch(0.37 0.013 285.805);
+  --color-zinc-400: oklch(0.442 0.017 285.786);
+  --color-zinc-500: oklch(0.552 0.016 285.938);
+  --color-zinc-600: oklch(0.705 0.015 286.067);
+  --color-zinc-700: oklch(0.869 0.005 56.366);
+  --color-zinc-800: oklch(0.92 0.004 286.32);
+  --color-zinc-900: oklch(0.967 0.001 286.375);
+  --color-zinc-950: oklch(0.985 0.002 247.839);
+  /* white → near-black so text-white / border-white/* still contrast on light backgrounds */
+  --color-white: oklch(0.21 0.006 285.885);
+}
+
 @layer utilities {
   .scrollbar-hide {
     -ms-overflow-style: none;

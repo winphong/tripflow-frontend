@@ -9,12 +9,14 @@ import { ItemIcon } from './ItemIcon';
 interface SortableItemProps {
   item: TripItem;
   onEdit: (item: TripItem) => void;
+  canEdit: boolean;
   key?: string | number;
 }
 
-export const SortableItem = ({ 
-  item, 
-  onEdit 
+export const SortableItem = ({
+  item,
+  onEdit,
+  canEdit,
 }: SortableItemProps) => {
   const {
     attributes,
@@ -42,19 +44,19 @@ export const SortableItem = ({
     >
       <div className="flex items-stretch">
         {/* Large Drag Handle */}
-        <div 
-          {...attributes} 
-          {...listeners} 
-          className="w-10 flex flex-col items-center justify-center gap-2 bg-white/5 border-r border-white/5 cursor-grab active:cursor-grabbing text-zinc-500 group-hover:text-zinc-300 transition-colors"
+        <div
+          {...(canEdit ? attributes : {})}
+          {...(canEdit ? listeners : {})}
+          className={`w-10 flex flex-col items-center justify-center gap-2 bg-white/5 border-r border-white/5 ${canEdit ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'} text-zinc-500 group-hover:text-zinc-300 transition-colors`}
         >
           <GripVertical size={18} />
           <ItemIcon type={item.type} />
         </div>
 
         {/* Content Area - Clickable to edit */}
-        <div 
-          className="flex-1 p-4 cursor-pointer hover:bg-white/5 transition-colors min-w-0"
-          onClick={() => onEdit(item)}
+        <div
+          className={`flex-1 p-4 ${canEdit ? 'cursor-pointer hover:bg-white/5' : ''} transition-colors min-w-0`}
+          onClick={canEdit ? () => onEdit(item) : undefined}
         >
           <div className="flex justify-between items-start mb-1">
             <span className="text-xs font-mono font-bold text-zinc-500 uppercase tracking-wider">

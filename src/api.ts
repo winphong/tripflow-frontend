@@ -1,40 +1,166 @@
-import type { DayPlan, TripItem } from './types';
+import type { DayPlan, TripItem, AuthResponse, Trip, TripInvite } from './types';
 
-const BASE = 'http://localhost:3005/api';
+const BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:3005') + '/api';
 
-export async function fetchDays(): Promise<DayPlan[]> {
-  const res = await fetch(`${BASE}/days`);
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setUnauthorizedHandler(fn: () => void) {
+  unauthorizedHandler = fn;
+}
+
+function getToken(): string | null {
+  return localStorage.getItem('tripflow_token');
+}
+
+function authHeaders(): Record<string, string> {
+  const token = getToken();
+  return token
+    ? { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
+    : { 'Content-Type': 'application/json' };
+}
+
+async function handleResponse<T>(res: Response): Promise<T> {
+  if (res.status === 401) {
+    unauthorizedHandler?.();
+    throw new Error('Unauthorized');
+  }
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: res.statusText }));
+    throw new Error(err.error ?? res.statusText);
+  }
   return res.json();
 }
 
-export async function createDay(id: string, date: string): Promise<void> {
-  await fetch(`${BASE}/days`, {
+// --- Auth ---
+
+export async function register(email: string, password: string): Promise<AuthResponse> {
+  const res = await fetch(`${BASE}/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id, date }),
+    body: JSON.stringify({ email, password }),
   });
+  return handleResponse<AuthResponse>(res);
 }
 
-export async function deleteDay(id: string): Promise<void> {
-  await fetch(`${BASE}/days/${id}`, { method: 'DELETE' });
-}
-
-export async function createItem(dayId: string, item: TripItem): Promise<void> {
-  await fetch(`${BASE}/days/${dayId}/items`, {
+export async function login(email: string, password: string): Promise<AuthResponse> {
+  const res = await fetch(`${BASE}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  return handleResponse<AuthResponse>(res);
+}
+
+// --- Trips ---
+
+export async function fetchTrips(): Promise<Trip[]> {
+  const res = await fetch(`${BASE}/trips`, { headers: authHeaders() });
+  return handleResponse<Trip[]>(res);
+}
+
+export async function createTrip(name: string): Promise<Trip> {
+  const res = await fetch(`${BASE}/trips`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ name }),
+  });
+  return handleResponse<Trip>(res);
+}
+
+export async function deleteTrip(tripId: string): Promise<void> {
+  const res = await fetch(`${BASE}/trips/${tripId}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  });
+  await handleResponse<{ ok: boolean }>(res);
+}
+
+// --- Days ---
+
+export async function fetchDays(tripId: string): Promise<DayPlan[]> {
+  const res = await fetch(`${BASE}/trips/${tripId}/days`, { headers: authHeaders() });
+  return handleResponse<DayPlan[]>(res);
+}
+
+export async function createDay(tripId: string, date: string): Promise<DayPlan> {
+  const res = await fetch(`${BASE}/trips/${tripId}/days`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ date }),
+  });
+  return handleResponse<DayPlan>(res);
+}
+
+export async function deleteDay(tripId: string, id: string): Promise<void> {
+  const res = await fetch(`${BASE}/trips/${tripId}/days/${id}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  });
+  await handleResponse<{ ok: boolean }>(res);
+}
+
+// --- Items ---
+
+export async function createItem(tripId: string, dayId: string, item: TripItem): Promise<TripItem> {
+  const res = await fetch(`${BASE}/trips/${tripId}/days/${dayId}/items`, {
+    method: 'POST',
+    headers: authHeaders(),
     body: JSON.stringify(item),
   });
+  return handleResponse<TripItem>(res);
 }
 
-export async function updateItem(dayId: string, id: string, patch: Partial<TripItem>): Promise<void> {
-  await fetch(`${BASE}/days/${dayId}/items/${id}`, {
+export async function updateItem(tripId: string, dayId: string, id: string, patch: Partial<TripItem>): Promise<void> {
+  const res = await fetch(`${BASE}/trips/${tripId}/days/${dayId}/items/${id}`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders(),
     body: JSON.stringify(patch),
   });
+  await handleResponse<{ ok: boolean }>(res);
 }
 
-export async function deleteItem(dayId: string, id: string): Promise<void> {
-  await fetch(`${BASE}/days/${dayId}/items/${id}`, { method: 'DELETE' });
+export async function deleteItem(tripId: string, dayId: string, id: string): Promise<void> {
+  const res = await fetch(`${BASE}/trips/${tripId}/days/${dayId}/items/${id}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  });
+  await handleResponse<{ ok: boolean }>(res);
+}
+
+// --- Invites ---
+
+export async function fetchTripInvites(tripId: string): Promise<TripInvite[]> {
+  const res = await fetch(`${BASE}/trips/${tripId}/invites`, { headers: authHeaders() });
+  return handleResponse<TripInvite[]>(res);
+}
+
+export async function createInvite(tripId: string, email: string, role: 'viewer' | 'collaborator'): Promise<TripInvite> {
+  const res = await fetch(`${BASE}/trips/${tripId}/invites`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ email, role }),
+  });
+  return handleResponse<TripInvite>(res);
+}
+
+export async function revokeInvite(tripId: string, inviteId: string): Promise<void> {
+  const res = await fetch(`${BASE}/trips/${tripId}/invites/${inviteId}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  });
+  await handleResponse<{ ok: boolean }>(res);
+}
+
+export async function fetchMyInvites(): Promise<TripInvite[]> {
+  const res = await fetch(`${BASE}/invites`, { headers: authHeaders() });
+  return handleResponse<TripInvite[]>(res);
+}
+
+export async function respondToInvite(inviteId: string, action: 'accept' | 'decline'): Promise<void> {
+  const res = await fetch(`${BASE}/invites/${inviteId}`, {
+    method: 'PATCH',
+    headers: authHeaders(),
+    body: JSON.stringify({ action }),
+  });
+  await handleResponse<{ ok: boolean }>(res);
 }
