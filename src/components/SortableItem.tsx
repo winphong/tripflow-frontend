@@ -47,6 +47,7 @@ export const SortableItem = ({
         <div
           {...(canEdit ? attributes : {})}
           {...(canEdit ? listeners : {})}
+          style={{ touchAction: 'none' }}
           className={`w-10 flex flex-col items-center justify-center gap-2 bg-white/5 border-r border-white/5 ${canEdit ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'} text-zinc-500 group-hover:text-zinc-300 transition-colors`}
         >
           <GripVertical size={18} />

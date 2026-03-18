@@ -92,6 +92,7 @@ export default function App() {
   }, [view, currentTrip, appScreen]);
 
   const [days, setDays] = useState<DayPlan[]>([]);
+  const [daysLoading, setDaysLoading] = useState(false);
 
   // Register unauthorized handler
   useEffect(() => {
@@ -138,7 +139,11 @@ export default function App() {
   // Fetch days when trip changes
   useEffect(() => {
     if (!currentTrip) return;
-    api.fetchDays(currentTrip.id).then(setDays).catch(console.error);
+    setDaysLoading(true);
+    api.fetchDays(currentTrip.id)
+      .then(setDays)
+      .catch(console.error)
+      .finally(() => setDaysLoading(false));
   }, [currentTrip]);
 
   useEffect(() => {
@@ -204,6 +209,8 @@ export default function App() {
   useEffect(() => { daysRef.current = days; }, [days]);
 
   const dragOriginDayRef = useRef<string | null>(null);
+  // Track current container synchronously during drag (avoids stale daysRef in handleDragEnd)
+  const dragCurrentContainerRef = useRef<string | null>(null);
 
   const findContainer = useCallback((id: string) => {
     if (daysRef.current.some(d => d.id === id)) return id;
@@ -213,7 +220,9 @@ export default function App() {
   const handleDragStart = useCallback((event: DragStartEvent) => {
     const id = event.active.id as string;
     setActiveId(id);
-    dragOriginDayRef.current = daysRef.current.find(d => d.items.some(i => i.id === id))?.id ?? null;
+    const originDay = daysRef.current.find(d => d.items.some(i => i.id === id))?.id ?? null;
+    dragOriginDayRef.current = originDay;
+    dragCurrentContainerRef.current = originDay;
   }, []);
 
   const handleDragOver = useCallback((event: DragOverEvent) => {
@@ -226,6 +235,9 @@ export default function App() {
     const overContainer = findContainer(overId);
 
     if (!activeContainer || !overContainer || activeContainer === overContainer) return;
+
+    // Track current container synchronously so handleDragEnd can read it reliably
+    dragCurrentContainerRef.current = overContainer;
 
     setDays((prev) => {
       const activeDay = prev.find(d => d.id === activeContainer);
@@ -269,7 +281,10 @@ export default function App() {
   const handleDragEnd = useCallback((event: DragEndEvent) => {
     const { active, over } = event;
     const originalDayId = dragOriginDayRef.current;
+    // Use the synchronously-tracked container to avoid stale daysRef
+    const currentContainer = dragCurrentContainerRef.current;
     dragOriginDayRef.current = null;
+    dragCurrentContainerRef.current = null;
 
     if (!over) {
       setActiveId(null);
@@ -278,32 +293,36 @@ export default function App() {
 
     const activeId = active.id as string;
     const overId = over.id as string;
-    const activeContainer = findContainer(activeId);
-    const overContainer = findContainer(overId);
+    const isCrossContainer = originalDayId && currentContainer && originalDayId !== currentContainer;
 
-    if (activeContainer && overContainer && activeContainer === overContainer) {
-      setDays((prev) => {
-        const activeDay = prev.find(d => d.id === activeContainer);
-        if (!activeDay) return prev;
-        const activeIndex = activeDay.items.findIndex(i => i.id === activeId);
-        const overIndex = activeDay.items.findIndex(i => i.id === overId);
-        if (activeIndex !== overIndex && activeIndex !== -1 && overIndex !== -1) {
-          return prev.map(d =>
-            d.id === activeContainer
-              ? { ...d, items: arrayMove(d.items, activeIndex, overIndex) }
-              : d
-          );
-        }
-        return prev;
-      });
+    // Only arrayMove for same-container drags — cross-container is already handled by handleDragOver
+    if (!isCrossContainer) {
+      const activeContainer = findContainer(activeId);
+      const overContainer = findContainer(overId);
+      if (activeContainer && overContainer && activeContainer === overContainer) {
+        setDays((prev) => {
+          const activeDay = prev.find(d => d.id === activeContainer);
+          if (!activeDay) return prev;
+          const activeIndex = activeDay.items.findIndex(i => i.id === activeId);
+          const overIndex = activeDay.items.findIndex(i => i.id === overId);
+          if (activeIndex !== overIndex && activeIndex !== -1 && overIndex !== -1) {
+            return prev.map(d =>
+              d.id === activeContainer
+                ? { ...d, items: arrayMove(d.items, activeIndex, overIndex) }
+                : d
+            );
+          }
+          return prev;
+        });
+      }
     }
 
-    // Persist cross-day move to backend
-    if (originalDayId && activeContainer && originalDayId !== activeContainer && currentTrip) {
-      const item = daysRef.current.find(d => d.id === activeContainer)?.items.find(i => i.id === activeId);
+    // Persist cross-day move to backend using the reliably-tracked container
+    if (isCrossContainer && currentTrip) {
+      const item = daysRef.current.find(d => d.id === currentContainer)?.items.find(i => i.id === activeId);
       if (item) {
-        api.createItem(currentTrip.id, activeContainer, item).catch(console.error);
-        api.deleteItem(currentTrip.id, originalDayId, activeId).catch(console.error);
+        api.createItem(currentTrip.id, currentContainer!, item).catch(console.error);
+        api.deleteItem(currentTrip.id, originalDayId!, activeId).catch(console.error);
       }
     }
 
@@ -620,7 +639,22 @@ export default function App() {
               onDragOver={handleDragOver}
               onDragEnd={handleDragEnd}
             >
-              {days.length === 0 && (
+              {daysLoading && (
+                <div className="flex flex-col md:flex-row gap-6 pb-8">
+                  {[...Array(3)].map((_, i) => (
+                    <div key={i} className="flex-shrink-0 w-full md:w-80 bg-zinc-900/50 rounded-2xl p-4 border border-white/5 space-y-3">
+                      <div className="h-5 bg-white/5 rounded-lg w-24 animate-pulse" />
+                      <div className="h-3 bg-white/5 rounded w-32 animate-pulse" />
+                      <div className="mt-4 space-y-3">
+                        {[...Array(3)].map((_, j) => (
+                          <div key={j} className="h-20 bg-white/5 rounded-xl animate-pulse" style={{ animationDelay: `${j * 80}ms` }} />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {!daysLoading && days.length === 0 && (
                 <div className="flex flex-col items-center justify-center h-full min-h-[400px] gap-4 text-center">
                   <div className="w-16 h-16 rounded-2xl bg-zinc-900 border border-white/5 flex items-center justify-center">
                     <CalendarDays size={28} className="text-zinc-600" />
@@ -638,7 +672,7 @@ export default function App() {
                   </button>
                 </div>
               )}
-              <div className="flex gap-6 pb-8 min-h-full overflow-x-auto">
+              <div className="flex flex-col md:flex-row gap-6 pb-8 md:min-h-full md:overflow-x-auto">
                 {days.map((day) => (
                   <KanbanColumn
                     key={day.id}

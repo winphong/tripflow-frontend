@@ -25,9 +25,9 @@ export const KanbanColumn = React.memo(({
   });
 
   return (
-    <div 
+    <div
       ref={setNodeRef}
-      className="flex-shrink-0 w-[85vw] md:w-80 bg-zinc-900/50 rounded-2xl p-4 flex flex-col h-full border border-white/5 backdrop-blur-sm overflow-hidden"
+      className="flex-shrink-0 w-full md:w-80 bg-zinc-900/50 rounded-2xl p-4 flex flex-col border border-white/5 backdrop-blur-sm"
     >
       <div className="flex items-center justify-between mb-4 px-2">
         <div>
