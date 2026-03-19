@@ -61,7 +61,7 @@ export const SortableItem = ({
         >
           <div className="flex justify-between items-start mb-1">
             <span className="text-xs font-mono font-bold text-zinc-500 uppercase tracking-wider">
-              {item.time}
+              {item.time || '—'}
             </span>
             <div className="text-zinc-600 group-hover:text-zinc-400">
               <MoreVertical size={14} />

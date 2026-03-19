@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   DndContext,
   closestCorners,
+  pointerWithin,
+  getFirstCollision,
   KeyboardSensor,
   PointerSensor,
   TouchSensor,
@@ -11,6 +13,7 @@ import {
   DragOverEvent,
   DragStartEvent,
   DragOverlay,
+  type CollisionDetection,
 } from '@dnd-kit/core';
 import {
   arrayMove,
@@ -19,6 +22,7 @@ import {
 import { useCallback } from 'react';
 import {
   Download,
+  Upload,
   LayoutDashboard,
   Kanban as KanbanIcon,
   ListTodo,
@@ -76,6 +80,24 @@ export default function App() {
   const [showTripSetup, setShowTripSetup] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [isDark, setIsDark] = useState(() => localStorage.getItem('tripflow_theme') !== 'light');
+  const [importing, setImporting] = useState(false);
+  const csvInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImportCSV = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !currentTrip) return;
+    e.target.value = '';
+    setImporting(true);
+    try {
+      await api.importTripFromCSV(currentTrip.id, file);
+      const updatedDays = await api.fetchDays(currentTrip.id);
+      setDays(updatedDays);
+    } catch (err) {
+      console.error('CSV import failed:', err);
+    } finally {
+      setImporting(false);
+    }
+  };
 
   useEffect(() => {
     document.documentElement.classList.toggle('light', !isDark);
@@ -231,52 +253,51 @@ export default function App() {
     const activeId = active.id as string;
     const overId = over.id as string;
 
-    const activeContainer = findContainer(activeId);
-    const overContainer = findContainer(overId);
-
-    if (!activeContainer || !overContainer || activeContainer === overContainer) return;
-
-    // Track current container synchronously so handleDragEnd can read it reliably
-    dragCurrentContainerRef.current = overContainer;
-
     setDays((prev) => {
-      const activeDay = prev.find(d => d.id === activeContainer);
-      const overDay = prev.find(d => d.id === overContainer);
-      if (!activeDay || !overDay) return prev;
+      // Use live prev state — avoids stale daysRef when item was already moved
+      const findInState = (id: string) => {
+        if (prev.some(d => d.id === id)) return id;
+        return prev.find(d => d.items.some(i => i.id === id))?.id ?? null;
+      };
 
-      const activeItems = activeDay.items;
-      const overItems = overDay.items;
-      const activeIndex = activeItems.findIndex(i => i.id === activeId);
-      const overIndex = overItems.findIndex(i => i.id === overId);
+      const activeContainer = findInState(activeId);
+      const overContainer = findInState(overId);
+
+      if (!activeContainer || !overContainer || activeContainer === overContainer) return prev;
+
+      // Keep the synchronous ref up-to-date so handleDragEnd reads the right container
+      dragCurrentContainerRef.current = overContainer;
+
+      const activeDay = prev.find(d => d.id === activeContainer)!;
+      const overDay = prev.find(d => d.id === overContainer)!;
+      const activeIndex = activeDay.items.findIndex(i => i.id === activeId);
+      const overIndex = overDay.items.findIndex(i => i.id === overId);
 
       if (activeIndex === -1) return prev;
 
-      let newIndex;
       const isOverContainer = prev.some(d => d.id === overId);
-
+      let newIndex: number;
       if (isOverContainer) {
-        newIndex = overItems.length;
+        newIndex = overDay.items.length;
       } else {
-        const isBelowLastItem = over && over.id === overId && overIndex === overItems.length - 1;
+        const isBelowLastItem = overIndex === overDay.items.length - 1;
         const modifier = isBelowLastItem ? 1 : 0;
-        newIndex = overIndex >= 0 ? overIndex + modifier : overItems.length;
+        newIndex = overIndex >= 0 ? overIndex + modifier : overDay.items.length;
       }
 
       if (overDay.items[newIndex]?.id === activeId) return prev;
 
       return prev.map(d => {
-        if (d.id === activeContainer) {
-          return { ...d, items: d.items.filter(i => i.id !== activeId) };
-        }
+        if (d.id === activeContainer) return { ...d, items: d.items.filter(i => i.id !== activeId) };
         if (d.id === overContainer) {
           const newItems = [...d.items];
-          newItems.splice(newIndex, 0, activeItems[activeIndex]);
+          newItems.splice(newIndex, 0, activeDay.items[activeIndex]);
           return { ...d, items: newItems };
         }
         return d;
       });
     });
-  }, [findContainer]);
+  }, []);
 
   const handleDragEnd = useCallback((event: DragEndEvent) => {
     const { active, over } = event;
@@ -396,6 +417,16 @@ export default function App() {
     api.fetchDays(currentTrip.id).then(setDays).catch(console.error);
   };
 
+  // Pointer-first collision: use pointer position to pick column, then closestCorners for item ordering
+  const collisionDetection: CollisionDetection = useCallback((args) => {
+    const pointerHits = pointerWithin(args);
+    if (pointerHits.length > 0) {
+      const firstId = getFirstCollision(pointerHits, 'id');
+      if (firstId != null) return pointerHits;
+    }
+    return closestCorners(args);
+  }, []);
+
   const canEdit = currentTrip?.role !== 'viewer';
 
   const activeItem = activeId ? days.flatMap(d => d.items).find(i => i.id === activeId) : null;
@@ -499,6 +530,25 @@ export default function App() {
             <Download size={16} />
             <span>Export Template</span>
           </button>
+          {canEdit && (
+            <>
+              <input
+                ref={csvInputRef}
+                type="file"
+                accept=".csv"
+                className="hidden"
+                onChange={handleImportCSV}
+              />
+              <button
+                onClick={() => csvInputRef.current?.click()}
+                disabled={importing}
+                className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full disabled:opacity-50"
+              >
+                <Upload size={16} />
+                <span>{importing ? 'Importing…' : 'Import CSV'}</span>
+              </button>
+            </>
+          )}
         </div>
       </aside>
 
@@ -634,7 +684,7 @@ export default function App() {
           {view === 'planning' && (
             <DndContext
               sensors={sensors}
-              collisionDetection={closestCorners}
+              collisionDetection={collisionDetection}
               onDragStart={handleDragStart}
               onDragOver={handleDragOver}
               onDragEnd={handleDragEnd}
@@ -716,7 +766,12 @@ export default function App() {
                   </div>
 
                   <div className="space-y-4 ml-6 pl-10 border-l border-white/5">
-                    {day.items.map((item) => {
+                    {[...day.items].sort((a, b) => {
+                      if (!a.time && !b.time) return 0;
+                      if (!a.time) return -1;
+                      if (!b.time) return 1;
+                      return a.time.localeCompare(b.time);
+                    }).map((item) => {
                       const isCurrent = false;
                       return (
                         <TimelineItem

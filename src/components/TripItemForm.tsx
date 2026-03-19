@@ -100,13 +100,12 @@ export const TripItemForm = ({
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[70vh] overflow-y-auto scrollbar-hide">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Time</label>
-              <input 
-                type="time" 
-                required
+              <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Time (optional)</label>
+              <input
+                type="time"
                 className="w-full px-3 py-2 bg-zinc-800 border border-white/5 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all"
                 value={formData.time || ''}
-                onChange={e => setFormData({ ...formData, time: e.target.value })}
+                onChange={e => setFormData({ ...formData, time: e.target.value || undefined })}
               />
             </div>
             <div className="space-y-1">
@@ -118,8 +117,10 @@ export const TripItemForm = ({
               >
                 <option value="activity">Activity</option>
                 <option value="food">Food</option>
+                <option value="desserts">Desserts</option>
                 <option value="accommodation">Accommodation</option>
                 <option value="travel">Travel</option>
+                <option value="landmark">Landmark</option>
               </select>
             </div>
           </div>

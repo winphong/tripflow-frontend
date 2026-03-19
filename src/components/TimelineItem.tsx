@@ -33,12 +33,18 @@ export const TimelineItem = ({ item, isCurrent, onEdit, onDelete, canEdit }: Tim
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex-1">
           <div className="flex items-center gap-3 mb-2">
-            <span className={cn(
-              "font-mono text-sm font-bold px-2 py-0.5 rounded",
-              isCurrent ? "bg-emerald-500 text-zinc-950" : "bg-zinc-800 text-zinc-400"
-            )}>
-              {item.time}
-            </span>
+            {item.time ? (
+              <span className={cn(
+                "font-mono text-sm font-bold px-2 py-0.5 rounded",
+                isCurrent ? "bg-emerald-500 text-zinc-950" : "bg-zinc-800 text-zinc-400"
+              )}>
+                {item.time}
+              </span>
+            ) : (
+              <span className="font-mono text-sm font-bold px-2 py-0.5 rounded bg-zinc-800/50 text-zinc-600">
+                —
+              </span>
+            )}
             <div className="flex items-center gap-1 text-zinc-500">
               <ItemIcon type={item.type} />
               <span className="text-[10px] uppercase tracking-widest font-bold">{item.type}</span>

@@ -1,11 +1,11 @@
 export interface TripItem {
   id: string;
-  time: string; // HH:mm
+  time?: string; // HH:mm
   location: string;
   mapLink?: string;
   activity: string;
   notes?: string;
-  type: 'accommodation' | 'activity' | 'travel' | 'food';
+  type: 'accommodation' | 'activity' | 'travel' | 'food' | 'landmark' | 'desserts';
   lat?: number;
   lng?: number;
 }

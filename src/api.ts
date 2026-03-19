@@ -127,6 +127,20 @@ export async function deleteItem(tripId: string, dayId: string, id: string): Pro
   await handleResponse<{ ok: boolean }>(res);
 }
 
+// --- Import ---
+
+export async function importTripFromCSV(tripId: string, file: File): Promise<{ ok: boolean; daysCreated: number }> {
+  const token = localStorage.getItem('tripflow_token');
+  const formData = new FormData();
+  formData.append('file', file);
+  const res = await fetch(`${BASE}/trips/${tripId}/import-csv`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formData,
+  });
+  return handleResponse<{ ok: boolean; daysCreated: number }>(res);
+}
+
 // --- Invites ---
 
 export async function fetchTripInvites(tripId: string): Promise<TripInvite[]> {
