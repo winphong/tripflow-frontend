@@ -499,7 +499,7 @@ export default function App() {
           <p className="text-sm font-semibold text-white truncate">{currentTrip?.name}</p>
           <button
             onClick={handleBackToTrips}
-            className="flex items-center gap-1.5 text-xs text-zinc-500 hover:text-emerald-400 transition-colors mt-2"
+            className="flex items-center gap-1.5 text-xs text-zinc-500 hover:text-emerald-400 transition-colors mt-2 cursor-pointer"
           >
             <ArrowLeft size={12} />
             Change Trip
@@ -509,7 +509,7 @@ export default function App() {
         <div className="mt-auto p-6 border-t border-white/5 space-y-3">
           <button
             onClick={() => setShowTripSetup(true)}
-            className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full"
+            className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full cursor-pointer"
           >
             <CalendarDays size={16} />
             <span>{days.length > 0 ? 'Edit Trip Dates' : 'Set Up Trip'}</span>
@@ -517,7 +517,7 @@ export default function App() {
           {(!currentTrip?.role || currentTrip.role === 'owner') && (
             <button
               onClick={() => setShowInviteModal(true)}
-              className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full"
+              className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full cursor-pointer"
             >
               <Users size={16} />
               <span>Members</span>
@@ -525,7 +525,7 @@ export default function App() {
           )}
           <button
             onClick={downloadExcelTemplate}
-            className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full"
+            className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full cursor-pointer"
           >
             <Download size={16} />
             <span>Export Template</span>
@@ -542,7 +542,7 @@ export default function App() {
               <button
                 onClick={() => csvInputRef.current?.click()}
                 disabled={importing}
-                className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full disabled:opacity-50"
+                className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full disabled:opacity-50 cursor-pointer"
               >
                 <Upload size={16} />
                 <span>{importing ? 'Importing…' : 'Import CSV'}</span>
@@ -564,7 +564,7 @@ export default function App() {
                 </div>
                 <h1 className="text-lg font-bold">TripFlow</h1>
               </div>
-              <button onClick={() => setIsMobileMenuOpen(false)} className="p-2 text-zinc-400 hover:text-white">
+              <button onClick={() => setIsMobileMenuOpen(false)} className="p-2 text-zinc-400 hover:text-white cursor-pointer">
                 <X size={20} />
               </button>
             </div>
@@ -596,7 +596,7 @@ export default function App() {
               {(!currentTrip?.role || currentTrip.role === 'owner') && (
                 <button
                   onClick={() => { setShowInviteModal(true); setIsMobileMenuOpen(false); }}
-                  className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors"
+                  className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors cursor-pointer"
                 >
                   <Users size={14} />
                   Members
@@ -604,7 +604,7 @@ export default function App() {
               )}
               <button
                 onClick={() => { handleBackToTrips(); setIsMobileMenuOpen(false); }}
-                className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors"
+                className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors cursor-pointer"
               >
                 <ArrowLeft size={14} />
                 Change Trip
@@ -621,7 +621,7 @@ export default function App() {
           <div className="flex items-center gap-4">
             <button
               onClick={() => setIsMobileMenuOpen(true)}
-              className="md:hidden p-2 -ml-2 text-zinc-400 hover:text-white"
+              className="md:hidden p-2 -ml-2 text-zinc-400 hover:text-white cursor-pointer"
             >
               <Menu size={24} />
             </button>
@@ -632,14 +632,14 @@ export default function App() {
             <span className="hidden sm:block text-sm text-zinc-500">{currentUser?.email}</span>
             <button
               onClick={() => setIsDark(d => !d)}
-              className="p-2 text-zinc-400 hover:text-white transition-colors rounded-lg hover:bg-white/5"
+              className="p-2 text-zinc-400 hover:text-white transition-colors rounded-lg hover:bg-white/5 cursor-pointer"
               title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
             >
               {isDark ? <Sun size={18} /> : <Moon size={18} />}
             </button>
             <button
               onClick={handleLogout}
-              className="p-2 text-zinc-400 hover:text-white transition-colors rounded-lg hover:bg-white/5"
+              className="p-2 text-zinc-400 hover:text-white transition-colors rounded-lg hover:bg-white/5 cursor-pointer"
               title="Logout"
             >
               <LogOut size={18} />
@@ -647,7 +647,7 @@ export default function App() {
             {canEdit && (
               <button
                 onClick={() => setEditingItem({ item: {} })}
-                className="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 px-4 py-2 rounded-lg text-sm font-bold transition-all flex items-center gap-2 shadow-lg shadow-emerald-500/20"
+                className="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 px-4 py-2 rounded-lg text-sm font-bold transition-all flex items-center gap-2 shadow-lg shadow-emerald-500/20 cursor-pointer"
               >
                 <Plus size={18} />
                 <span className="hidden sm:inline">Add Item</span>
@@ -715,7 +715,7 @@ export default function App() {
                   </div>
                   <button
                     onClick={() => setShowTripSetup(true)}
-                    className="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 px-5 py-2.5 rounded-xl text-sm font-bold transition-all shadow-lg shadow-emerald-500/20 flex items-center gap-2"
+                    className="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 px-5 py-2.5 rounded-xl text-sm font-bold transition-all shadow-lg shadow-emerald-500/20 flex items-center gap-2 cursor-pointer"
                   >
                     <CalendarDays size={16} />
                     Set Up Trip Days
@@ -765,7 +765,7 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="space-y-4 ml-6 pl-10 border-l border-white/5">
+                  <div className="space-y-4 ml-2 sm:ml-6 sm:pl-10 pl-4 border-l border-white/5">
                     {[...day.items].sort((a, b) => {
                       if (!a.time && !b.time) return 0;
                       if (!a.time) return -1;
@@ -795,7 +795,7 @@ export default function App() {
         <nav className="md:hidden h-16 border-t border-white/5 bg-zinc-900/80 backdrop-blur-lg flex items-center justify-around px-2">
           <button
             onClick={() => setView('overview')}
-            className={cn("flex flex-col items-center gap-1 px-4 py-1 rounded-xl transition-colors", view === 'overview' ? "text-emerald-400" : "text-zinc-500")}
+            className={cn("flex flex-col items-center gap-1 px-4 py-1 rounded-xl transition-colors cursor-pointer", view === 'overview' ? "text-emerald-400" : "text-zinc-500")}
           >
             <LayoutDashboard size={20} />
             <span className="text-[10px] font-medium">Overview</span>

@@ -92,7 +92,7 @@ export function LoginScreen({ onSuccess }: LoginScreenProps) {
             {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
             <button
               onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}
-              className="text-emerald-400 hover:text-emerald-300 font-medium transition-colors"
+              className="text-emerald-400 hover:text-emerald-300 font-medium transition-colors cursor-pointer"
             >
               {mode === 'login' ? 'Register' : 'Sign In'}
             </button>

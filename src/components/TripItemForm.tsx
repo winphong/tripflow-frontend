@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
-import { ChevronRight,  Map } from 'lucide-react';
-import { TripItem } from '../types';
+import React, { useState } from "react";
+import { Map, X } from "lucide-react";
+import { TripItem } from "../types";
+import { Modal } from "./Modal";
+import { Select } from "./Select";
 
 interface TripItemFormProps {
   item: Partial<TripItem>;
@@ -9,41 +11,43 @@ interface TripItemFormProps {
   onDelete?: (id: string) => void;
 }
 
-export const TripItemForm = ({ 
-  item, 
-  onSave, 
+export const TripItemForm = ({
+  item,
+  onSave,
   onCancel,
-  onDelete
+  onDelete,
 }: TripItemFormProps) => {
   const [formData, setFormData] = useState<Partial<TripItem>>(item);
 
   const extractPlaceFromUrl = (url: string): string | null => {
     // /maps/place/Place+Name/@ — most common share link
     const placeMatch = url.match(/\/maps\/place\/([^/@]+)/);
-    if (placeMatch) return decodeURIComponent(placeMatch[1].replace(/\+/g, ' '));
+    if (placeMatch)
+      return decodeURIComponent(placeMatch[1].replace(/\+/g, " "));
 
     // /maps/search/Query/
     const searchMatch = url.match(/\/maps\/search\/([^/]+)/);
-    if (searchMatch) return decodeURIComponent(searchMatch[1].replace(/\+/g, ' '));
+    if (searchMatch)
+      return decodeURIComponent(searchMatch[1].replace(/\+/g, " "));
 
     // ?q=Name (only when not lat,lng format)
     const qMatch = url.match(/[?&]q=([^&]+)/);
     if (qMatch && !/^-?\d+\.\d+,-?\d+\.\d+$/.test(qMatch[1]))
-      return decodeURIComponent(qMatch[1].replace(/\+/g, ' '));
+      return decodeURIComponent(qMatch[1].replace(/\+/g, " "));
 
     return null;
   };
 
   const extractCoordsFromUrl = (url: string) => {
     if (!url) return null;
-    
+
     // Pattern 1: @lat,lng (standard maps URL)
     const atPattern = /@(-?\d+\.\d+),(-?\d+\.\d+)/;
     const atMatch = url.match(atPattern);
     if (atMatch) {
       return { lat: parseFloat(atMatch[1]), lng: parseFloat(atMatch[2]) };
     }
-    
+
     // Pattern 2: q=lat,lng (query parameter)
     const qPattern = /[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/;
     const qMatch = url.match(qPattern);
@@ -57,7 +61,7 @@ export const TripItemForm = ({
     if (llMatch) {
       return { lat: parseFloat(llMatch[1]), lng: parseFloat(llMatch[2]) };
     }
-    
+
     return null;
   };
 
@@ -66,13 +70,15 @@ export const TripItemForm = ({
     const coords = extractCoordsFromUrl(formData.mapLink);
     const place = extractPlaceFromUrl(formData.mapLink);
     if (coords || place) {
-      setFormData(prev => ({
+      setFormData((prev) => ({
         ...prev,
         ...(coords && { lat: coords.lat, lng: coords.lng }),
         ...(place && !prev.location && { location: place }),
       }));
     } else {
-      alert("Could not find coordinates in this link. Try a full Google Maps URL (e.g. containing '@lat,lng').");
+      alert(
+        "Could not find coordinates in this link. Try a full Google Maps URL (e.g. containing '@lat,lng').",
+      );
     }
   };
 
@@ -82,38 +88,67 @@ export const TripItemForm = ({
   };
 
   return (
-    <div 
-      className="fixed inset-0 bg-zinc-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4"
-      onClick={onCancel}
-    >
-      <div 
-        className="bg-zinc-900 border border-white/10 rounded-3xl w-full max-w-md shadow-2xl overflow-hidden"
-        onClick={e => e.stopPropagation()}
-      >
+    <Modal onClose={onCancel} closeOnBackdrop={false}>
         <div className="p-6 border-b border-white/5 flex justify-between items-center">
-          <h3 className="text-xl font-bold text-white">{item.id ? 'Edit Activity' : 'Add Activity'}</h3>
-          <button onClick={onCancel} className="text-zinc-400 hover:text-white transition-colors">
-            <ChevronRight size={24} />
+          <h3 className="text-xl font-bold text-white">
+            {item.id ? "Edit Activity" : "Add Activity"}
+          </h3>
+          <button
+            onClick={onCancel}
+            className="text-zinc-400 hover:text-white transition-colors cursor-pointer"
+          >
+            <X size={24} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[70vh] overflow-y-auto scrollbar-hide">
+        <form
+          onSubmit={handleSubmit}
+          className="p-6 space-y-4 max-h-[70vh] overflow-y-auto scrollbar-hide"
+        >
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Time (optional)</label>
-              <input
-                type="time"
-                className="w-full px-3 py-2 bg-zinc-800 border border-white/5 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all"
-                value={formData.time || ''}
-                onChange={e => setFormData({ ...formData, time: e.target.value || undefined })}
-              />
+              <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+                Time (optional)
+              </label>
+              <div className="flex gap-1">
+                <Select
+                  className="flex-1"
+                  value={formData.time ? formData.time.split(":")[0] : ""}
+                  onChange={(e) => {
+                    const h = e.target.value;
+                    const m = formData.time ? formData.time.split(":")[1] : "00";
+                    setFormData({ ...formData, time: h ? `${h}:${m}` : undefined });
+                  }}
+                >
+                  <option value="">--</option>
+                  {Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0")).map((h) => (
+                    <option key={h} value={h}>{h}</option>
+                  ))}
+                </Select>
+                <Select
+                  className="flex-1"
+                  value={formData.time ? formData.time.split(":")[1] : "00"}
+                  onChange={(e) => {
+                    const h = formData.time ? formData.time.split(":")[0] : "";
+                    setFormData({ ...formData, time: h ? `${h}:${e.target.value}` : undefined });
+                  }}
+                >
+                  {["00", "10", "20", "30", "40", "50"].map((m) => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                </Select>
+              </div>
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Type</label>
-              <select 
-                className="w-full px-3 py-2 bg-zinc-800 border border-white/5 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all"
-                value={formData.type || 'activity'}
-                onChange={e => setFormData({ ...formData, type: e.target.value as TripItem['type'] })}
+              <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+                Type
+              </label>
+              <Select
+                className="w-full"
+                value={formData.type || "activity"}
+                onChange={(e) =>
+                  setFormData({ ...formData, type: e.target.value as TripItem["type"] })
+                }
               >
                 <option value="activity">Activity</option>
                 <option value="food">Food</option>
@@ -121,45 +156,55 @@ export const TripItemForm = ({
                 <option value="accommodation">Accommodation</option>
                 <option value="travel">Travel</option>
                 <option value="landmark">Landmark</option>
-              </select>
+              </Select>
             </div>
           </div>
 
           <div className="space-y-1">
-            <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Activity Name</label>
-            <input 
-              type="text" 
+            <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+              Activity Name
+            </label>
+            <input
+              type="text"
               required
               placeholder="e.g. Eiffel Tower Visit"
               className="w-full px-3 py-2 bg-zinc-800 border border-white/5 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all"
-              value={formData.activity || ''}
-              onChange={e => setFormData({ ...formData, activity: e.target.value })}
+              value={formData.activity || ""}
+              onChange={(e) =>
+                setFormData({ ...formData, activity: e.target.value })
+              }
             />
           </div>
 
           <div className="space-y-1">
-            <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Location</label>
-            <input 
-              type="text" 
+            <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+              Location
+            </label>
+            <input
+              type="text"
               placeholder="e.g. Champ de Mars, 5 Av. Anatole France"
               className="w-full px-3 py-2 bg-zinc-800 border border-white/5 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all"
-              value={formData.location || ''}
-              onChange={e => setFormData({ ...formData, location: e.target.value })}
+              value={formData.location || ""}
+              onChange={(e) =>
+                setFormData({ ...formData, location: e.target.value })
+              }
             />
           </div>
 
           <div className="space-y-1">
-            <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Maps Link (Optional)</label>
+            <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+              Maps Link (Optional)
+            </label>
             <div className="flex gap-2">
-              <input 
-                type="url" 
+              <input
+                type="url"
                 placeholder="https://maps.google.com/..."
                 className="flex-1 px-3 py-2 bg-zinc-800 border border-white/5 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all"
-                value={formData.mapLink || ''}
-                onChange={e => {
+                value={formData.mapLink || ""}
+                onChange={(e) => {
                   const url = e.target.value;
                   const place = extractPlaceFromUrl(url);
-                  setFormData(prev => ({
+                  setFormData((prev) => ({
                     ...prev,
                     mapLink: url,
                     ...(!prev.location && place ? { location: place } : {}),
@@ -170,7 +215,7 @@ export const TripItemForm = ({
                 type="button"
                 onClick={handleSyncCoords}
                 disabled={!formData.mapLink}
-                className="px-3 py-2 bg-zinc-800 text-zinc-400 rounded-xl border border-white/5 hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-2 text-xs font-bold"
+                className="px-3 py-2 bg-zinc-800 text-zinc-400 rounded-xl border border-white/5 hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-2 text-xs font-bold cursor-pointer"
                 title="Extract coordinates from link"
               >
                 <Map size={16} />
@@ -180,68 +225,89 @@ export const TripItemForm = ({
           </div>
 
           <div className="space-y-1">
-            <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Notes</label>
-            <textarea 
+            <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+              Notes
+            </label>
+            <textarea
               rows={3}
               placeholder="Any extra details..."
               className="w-full px-3 py-2 bg-zinc-800 border border-white/5 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all resize-none"
-              value={formData.notes || ''}
-              onChange={e => setFormData({ ...formData, notes: e.target.value })}
+              value={formData.notes || ""}
+              onChange={(e) =>
+                setFormData({ ...formData, notes: e.target.value })
+              }
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Latitude (Optional)</label>
-              <input 
-                type="number" 
+              <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+                Latitude (Optional)
+              </label>
+              <input
+                type="number"
                 step="any"
                 placeholder="e.g. 48.8584"
                 className="w-full px-3 py-2 bg-zinc-800 border border-white/5 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all"
-                value={formData.lat || ''}
-                onChange={e => setFormData({ ...formData, lat: e.target.value ? parseFloat(e.target.value) : undefined })}
+                value={formData.lat || ""}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    lat: e.target.value
+                      ? parseFloat(e.target.value)
+                      : undefined,
+                  })
+                }
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Longitude (Optional)</label>
-              <input 
-                type="number" 
+              <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+                Longitude (Optional)
+              </label>
+              <input
+                type="number"
                 step="any"
                 placeholder="e.g. 2.2945"
                 className="w-full px-3 py-2 bg-zinc-800 border border-white/5 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all"
-                value={formData.lng || ''}
-                onChange={e => setFormData({ ...formData, lng: e.target.value ? parseFloat(e.target.value) : undefined })}
+                value={formData.lng || ""}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    lng: e.target.value
+                      ? parseFloat(e.target.value)
+                      : undefined,
+                  })
+                }
               />
             </div>
           </div>
 
           <div className="pt-4 flex gap-3">
             {item.id && onDelete && (
-              <button 
+              <button
                 type="button"
                 onClick={() => onDelete(item.id!)}
-                className="px-4 py-2 text-red-400 font-bold text-sm hover:bg-red-400/10 rounded-xl transition-colors"
+                className="px-4 py-2 text-red-400 font-bold text-sm hover:bg-red-400/10 rounded-xl transition-colors cursor-pointer"
               >
                 Delete
               </button>
             )}
             <div className="flex-1" />
-            <button 
+            <button
               type="button"
               onClick={onCancel}
-              className="px-6 py-2 bg-zinc-800 text-zinc-400 font-bold rounded-xl hover:bg-zinc-700 transition-all"
+              className="px-6 py-2 bg-zinc-800 text-zinc-400 font-bold rounded-xl hover:bg-zinc-700 transition-all cursor-pointer"
             >
               Cancel
             </button>
-            <button 
+            <button
               type="submit"
-              className="px-6 py-2 bg-emerald-500 text-zinc-950 font-bold rounded-xl hover:bg-emerald-400 transition-all shadow-lg shadow-emerald-500/20"
+              className="px-6 py-2 bg-emerald-500 text-zinc-950 font-bold rounded-xl hover:bg-emerald-400 transition-all shadow-lg shadow-emerald-500/20 cursor-pointer"
             >
               Save
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 };

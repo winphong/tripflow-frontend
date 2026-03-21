@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { Modal } from './Modal';
 import { CalendarDays, X, Plus, Minus, AlertTriangle } from 'lucide-react';
 import { format, addDays, differenceInCalendarDays, parseISO } from 'date-fns';
 import type { DayPlan } from '../types';
@@ -70,14 +71,7 @@ export const TripSetupModal = ({ onConfirm, onCancel, existingDays }: TripSetupM
   const inputClass = "w-full px-3 py-2 bg-zinc-800 border border-white/5 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all";
 
   return (
-    <div
-      className="fixed inset-0 bg-zinc-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4"
-      onClick={onCancel}
-    >
-      <div
-        className="bg-zinc-900 border border-white/10 rounded-3xl w-full max-w-md shadow-2xl overflow-hidden"
-        onClick={e => e.stopPropagation()}
-      >
+    <Modal onClose={onCancel}>
         <div className="p-6 border-b border-white/5 flex justify-between items-center">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-emerald-500/10 flex items-center justify-center">
@@ -87,7 +81,7 @@ export const TripSetupModal = ({ onConfirm, onCancel, existingDays }: TripSetupM
               {isEditing ? 'Edit Trip Dates' : 'Set Up Trip'}
             </h3>
           </div>
-          <button onClick={onCancel} className="text-zinc-400 hover:text-white transition-colors">
+          <button onClick={onCancel} className="text-zinc-400 hover:text-white transition-colors cursor-pointer">
             <X size={20} />
           </button>
         </div>
@@ -174,14 +168,14 @@ export const TripSetupModal = ({ onConfirm, onCancel, existingDays }: TripSetupM
             <button
               type="button"
               onClick={onCancel}
-              className="flex-1 px-6 py-2 bg-zinc-800 text-zinc-400 font-bold rounded-xl hover:bg-zinc-700 transition-all"
+              className="flex-1 px-6 py-2 bg-zinc-800 text-zinc-400 font-bold rounded-xl hover:bg-zinc-700 transition-all cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={numDays === 0 || noChanges}
-              className="flex-1 px-6 py-2 bg-emerald-500 text-zinc-950 font-bold rounded-xl hover:bg-emerald-400 transition-all shadow-lg shadow-emerald-500/20 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="flex-1 px-6 py-2 bg-emerald-500 text-zinc-950 font-bold rounded-xl hover:bg-emerald-400 transition-all shadow-lg shadow-emerald-500/20 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
               {isEditing
                 ? (noChanges ? 'No Changes' : 'Save Changes')
@@ -189,7 +183,6 @@ export const TripSetupModal = ({ onConfirm, onCancel, existingDays }: TripSetupM
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 };

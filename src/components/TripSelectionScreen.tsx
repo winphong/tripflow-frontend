@@ -72,7 +72,7 @@ export function TripSelectionScreen({ user, trips, onSelectTrip, onTripCreated, 
             <span className="text-sm text-zinc-400 hidden sm:block">{user.email}</span>
             <button
               onClick={onLogout}
-              className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors px-3 py-2 rounded-lg hover:bg-white/5"
+              className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors px-3 py-2 rounded-lg hover:bg-white/5 cursor-pointer"
             >
               <LogOut size={16} />
               <span className="hidden sm:inline">Logout</span>
@@ -101,7 +101,7 @@ export function TripSelectionScreen({ user, trips, onSelectTrip, onTripCreated, 
             <button
               key={trip.id}
               onClick={() => onSelectTrip(trip)}
-              className="w-full flex items-center justify-between p-5 bg-zinc-900/50 border border-white/5 rounded-2xl hover:border-emerald-500/30 hover:bg-zinc-900 transition-all group text-left"
+              className="w-full flex items-center justify-between p-5 bg-zinc-900/50 border border-white/5 rounded-2xl hover:border-emerald-500/30 hover:bg-zinc-900 transition-all group text-left cursor-pointer"
             >
               <div>
                 <div className="flex items-center gap-2">
@@ -195,7 +195,7 @@ export function TripSelectionScreen({ user, trips, onSelectTrip, onTripCreated, 
         {!showNewTrip && (
           <button
             onClick={() => setShowNewTrip(true)}
-            className="mt-6 flex items-center justify-center gap-2 w-full py-3.5 border border-dashed border-white/10 rounded-2xl text-zinc-400 hover:text-white hover:border-emerald-500/40 transition-all"
+            className="mt-6 flex items-center justify-center gap-2 w-full py-3.5 border border-dashed border-white/10 rounded-2xl text-zinc-400 hover:text-white hover:border-emerald-500/40 transition-all cursor-pointer"
           >
             <Plus size={18} />
             <span className="font-medium">New Trip</span>

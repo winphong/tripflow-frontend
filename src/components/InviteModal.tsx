@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { Modal } from './Modal';
+import { Select } from './Select';
 import { Users, X, Send, UserCheck, Clock } from 'lucide-react';
 import type { TripInvite } from '../types';
 import * as api from '../api';
@@ -61,14 +63,7 @@ export function InviteModal({ tripId, onClose }: InviteModalProps) {
   const inputClass = "px-3 py-2 bg-zinc-800 border border-white/5 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all placeholder:text-zinc-600";
 
   return (
-    <div
-      className="fixed inset-0 bg-zinc-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4"
-      onClick={onClose}
-    >
-      <div
-        className="bg-zinc-900 border border-white/10 rounded-3xl w-full max-w-md shadow-2xl overflow-hidden"
-        onClick={e => e.stopPropagation()}
-      >
+    <Modal onClose={onClose}>
         {/* Header */}
         <div className="p-6 border-b border-white/5 flex justify-between items-center">
           <div className="flex items-center gap-3">
@@ -77,7 +72,7 @@ export function InviteModal({ tripId, onClose }: InviteModalProps) {
             </div>
             <h3 className="text-xl font-bold text-white">Members</h3>
           </div>
-          <button onClick={onClose} className="text-zinc-400 hover:text-white transition-colors">
+          <button onClick={onClose} className="text-zinc-400 hover:text-white transition-colors cursor-pointer">
             <X size={20} />
           </button>
         </div>
@@ -94,14 +89,13 @@ export function InviteModal({ tripId, onClose }: InviteModalProps) {
                 onChange={e => setEmail(e.target.value)}
                 className={`flex-1 ${inputClass}`}
               />
-              <select
+              <Select
                 value={role}
                 onChange={e => setRole(e.target.value as 'viewer' | 'collaborator')}
-                className={`${inputClass} pr-8`}
               >
                 <option value="viewer">Viewer</option>
                 <option value="collaborator">Collaborator</option>
-              </select>
+              </Select>
             </div>
             {error && <p className="text-sm text-red-400">{error}</p>}
             <button
@@ -138,7 +132,7 @@ export function InviteModal({ tripId, onClose }: InviteModalProps) {
                       </span>
                       <button
                         onClick={() => handleRevoke(invite)}
-                        className="text-zinc-600 hover:text-red-400 transition-colors p-1"
+                        className="text-zinc-600 hover:text-red-400 transition-colors p-1 cursor-pointer"
                         title="Revoke"
                       >
                         <X size={14} />
@@ -154,7 +148,6 @@ export function InviteModal({ tripId, onClose }: InviteModalProps) {
             <p className="text-sm text-zinc-600 text-center py-2">No invites sent yet.</p>
           )}
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
