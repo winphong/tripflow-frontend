@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { Map, X } from "lucide-react";
+import { Map, X, Loader } from "lucide-react";
 import { TripItem } from "../types";
 import { Modal } from "./Modal";
 import { Select } from "./Select";
+import * as api from "../api";
 
 interface TripItemFormProps {
   item: Partial<TripItem>;
@@ -18,6 +19,7 @@ export const TripItemForm = ({
   onDelete,
 }: TripItemFormProps) => {
   const [formData, setFormData] = useState<Partial<TripItem>>(item);
+  const [syncing, setSyncing] = useState(false);
 
   const extractPlaceFromUrl = (url: string): string | null => {
     // /maps/place/Place+Name/@ — most common share link
@@ -65,26 +67,65 @@ export const TripItemForm = ({
     return null;
   };
 
-  const handleSyncCoords = () => {
+  const handleSyncCoords = async () => {
     if (!formData.mapLink) return;
-    const coords = extractCoordsFromUrl(formData.mapLink);
-    const place = extractPlaceFromUrl(formData.mapLink);
-    if (coords || place) {
-      setFormData((prev) => ({
-        ...prev,
-        ...(coords && { lat: coords.lat, lng: coords.lng }),
-        ...(place && !prev.location && { location: place }),
-      }));
-    } else {
-      alert(
-        "Could not find coordinates in this link. Try a full Google Maps URL (e.g. containing '@lat,lng').",
-      );
+    setSyncing(true);
+    try {
+      let url = formData.mapLink;
+      let coords = extractCoordsFromUrl(url);
+      let place = extractPlaceFromUrl(url);
+
+      // Step 1: Resolve shortened Google Maps URLs (maps.app.goo.gl)
+      if (!coords && /maps\.app\.goo\.gl/.test(url)) {
+        try {
+          url = await api.resolveUrl(url);
+          coords = extractCoordsFromUrl(url);
+          place = place ?? extractPlaceFromUrl(url);
+        } catch {
+          // continue — will fall through to Nominatim
+        }
+      }
+
+      // Step 2: No coords yet — geocode via Nominatim using place name or location field
+      if (!coords) {
+        const query = place ?? formData.location;
+        if (query) {
+          try {
+            const res = await fetch(
+              `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=1`,
+              { headers: { 'Accept-Language': 'en' } }
+            );
+            const results = await res.json();
+            if (results[0]) {
+              coords = { lat: parseFloat(results[0].lat), lng: parseFloat(results[0].lon) };
+            }
+          } catch {
+            // Nominatim unavailable
+          }
+        }
+      }
+
+      if (coords || place) {
+        setFormData((prev) => ({
+          ...prev,
+          ...(coords && { lat: coords.lat, lng: coords.lng }),
+          ...(place && !prev.location && { location: place }),
+        }));
+      } else {
+        alert("Could not find coordinates. Try a full Google Maps URL or fill in the location name first.");
+      }
+    } finally {
+      setSyncing(false);
     }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSave(formData as TripItem);
+    onSave({
+      ...formData,
+      lat: formData.lat ?? null,
+      lng: formData.lng ?? null,
+    } as unknown as TripItem);
   };
 
   return (
@@ -214,12 +255,12 @@ export const TripItemForm = ({
               <button
                 type="button"
                 onClick={handleSyncCoords}
-                disabled={!formData.mapLink}
+                disabled={!formData.mapLink || syncing}
                 className="px-3 py-2 bg-zinc-800 text-zinc-400 rounded-xl border border-white/5 hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-2 text-xs font-bold cursor-pointer"
                 title="Extract coordinates from link"
               >
-                <Map size={16} />
-                Sync
+                {syncing ? <Loader size={16} className="animate-spin" /> : <Map size={16} />}
+                {syncing ? "Syncing…" : "Sync"}
               </button>
             </div>
           </div>

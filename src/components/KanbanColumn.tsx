@@ -15,24 +15,18 @@ interface KanbanColumnProps {
   onAddItem: (dayId: string) => void;
   onEditItem: (item: TripItem) => void;
   canEdit: boolean;
-  key?: string | number;
 }
 
 const PinnedItem = ({
   item,
   onEdit,
   canEdit,
-  key,
 }: {
   item: TripItem;
   onEdit: (item: TripItem) => void;
   canEdit: boolean;
-  key: string | number;
 }) => (
-  <div
-    key={key}
-    className="group bg-zinc-900 border border-white/5 rounded-xl mb-3 overflow-hidden opacity-90"
-  >
+  <div className="group bg-zinc-900 border border-white/5 rounded-xl mb-3 overflow-hidden opacity-90">
     <div className="flex items-stretch">
       <div className="w-10 flex flex-col items-center justify-center gap-2 bg-white/[0.03] border-r border-white/5 text-zinc-600">
         <Pin size={13} />

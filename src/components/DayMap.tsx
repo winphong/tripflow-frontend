@@ -23,6 +23,25 @@ const createNumberedIcon = (number: number) => {
   });
 };
 
+const createAccommodationIcon = () => {
+  return L.divIcon({
+    html: `<div class="flex items-center justify-center w-8 h-8 bg-emerald-500 text-white rounded-xl border-2 border-white shadow-md" style="border-radius:10px">
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+        <polyline points="9 22 9 12 15 12 15 22"/>
+      </svg>
+    </div>`,
+    className: '',
+    iconSize: [32, 32],
+    iconAnchor: [16, 16],
+  });
+};
+
+const createMarkerIcon = (item: TripItem, number: number) => {
+  if (item.type === 'accommodation') return createAccommodationIcon();
+  return createNumberedIcon(number);
+};
+
 interface DayMapProps {
   items: TripItem[];
 }
@@ -32,7 +51,7 @@ const ChangeView = ({ items }: { items: TripItem[] }) => {
   const map = useMap();
   
   useEffect(() => {
-    const validItems = items.filter(item => item.lat !== undefined && item.lng !== undefined);
+    const validItems = items.filter(item => item.lat != null && item.lng != null);
     if (validItems.length > 0) {
       const bounds = L.latLngBounds(validItems.map(item => [item.lat!, item.lng!]));
       map.fitBounds(bounds, { padding: [50, 50] });
@@ -43,7 +62,7 @@ const ChangeView = ({ items }: { items: TripItem[] }) => {
 };
 
 export const DayMap = ({ items }: DayMapProps) => {
-  const validItems = items.filter(item => item.lat !== undefined && item.lng !== undefined);
+  const validItems = items.filter(item => item.lat != null && item.lng != null);
 
   if (validItems.length === 0) {
     return (
@@ -72,7 +91,7 @@ export const DayMap = ({ items }: DayMapProps) => {
           <Marker 
             key={item.id} 
             position={[item.lat!, item.lng!]}
-            icon={createNumberedIcon(index + 1)}
+            icon={createMarkerIcon(item, index + 1)}
           >
             <Popup className="dark-popup">
               <div className="p-1">

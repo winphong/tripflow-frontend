@@ -119,12 +119,31 @@ export async function updateItem(tripId: string, dayId: string, id: string, patc
   await handleResponse<{ ok: boolean }>(res);
 }
 
+export async function reorderItems(tripId: string, dayId: string, itemIds: string[]): Promise<void> {
+  const res = await fetch(`${BASE}/trips/${tripId}/days/${dayId}/items`, {
+    method: 'PUT',
+    headers: authHeaders(),
+    body: JSON.stringify({ itemIds }),
+  });
+  await handleResponse<{ ok: boolean }>(res);
+}
+
 export async function deleteItem(tripId: string, dayId: string, id: string): Promise<void> {
   const res = await fetch(`${BASE}/trips/${tripId}/days/${dayId}/items/${id}`, {
     method: 'DELETE',
     headers: authHeaders(),
   });
   await handleResponse<{ ok: boolean }>(res);
+}
+
+// --- Utilities ---
+
+export async function resolveUrl(shortUrl: string): Promise<string> {
+  const res = await fetch(`${BASE}/resolve-url?url=${encodeURIComponent(shortUrl)}`, {
+    headers: authHeaders(),
+  });
+  const data = await handleResponse<{ url: string }>(res);
+  return data.url;
 }
 
 // --- Import ---

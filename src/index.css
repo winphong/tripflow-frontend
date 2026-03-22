@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap");
 @import "tailwindcss";
 
 @theme {
@@ -12,9 +12,24 @@
   }
 }
 
+/* Dark mode: remap zinc → slate for a blue-tinted dark theme */
+html:not(.light) {
+  --color-zinc-50: oklch(0.984 0.003 247.858);
+  --color-zinc-100: oklch(0.968 0.007 247.896);
+  --color-zinc-200: oklch(0.929 0.013 255.508);
+  --color-zinc-300: oklch(0.869 0.022 252.894);
+  --color-zinc-400: oklch(0.704 0.04 256.788);
+  --color-zinc-500: oklch(0.554 0.046 257.417);
+  --color-zinc-600: oklch(0.446 0.043 257.281);
+  --color-zinc-700: oklch(0.372 0.044 257.287);
+  --color-zinc-800: oklch(0.279 0.041 260.031);
+  --color-zinc-900: oklch(0.208 0.042 265.755);
+  --color-zinc-950: oklch(0.129 0.042 264.695);
+}
+
 /* Light mode: invert the zinc color scale so all hardcoded dark classes flip to light equivalents */
 html.light {
-  --color-zinc-50:  oklch(0.145 0.004 285.823);
+  --color-zinc-50: oklch(0.145 0.004 285.823);
   --color-zinc-100: oklch(0.21 0.006 285.885);
   --color-zinc-200: oklch(0.274 0.006 286.033);
   --color-zinc-300: oklch(0.37 0.013 285.805);
