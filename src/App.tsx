@@ -33,6 +33,7 @@ import {
   Sun,
   Moon,
   Users,
+  AlertTriangle,
 } from "lucide-react";
 import { format, parse } from "date-fns";
 import { TripItem, DayPlan, AppView, User, Trip } from "./types";
@@ -50,6 +51,7 @@ import { TripSetupModal } from "./components/TripSetupModal";
 import { LoginScreen } from "./components/LoginScreen";
 import { TripSelectionScreen } from "./components/TripSelectionScreen";
 import { InviteModal } from "./components/InviteModal";
+import { Modal } from "./components/Modal";
 
 type AppScreen = "loading" | "login" | "trips" | "app";
 
@@ -83,12 +85,23 @@ export default function App() {
     () => localStorage.getItem("tripflow_theme") !== "light",
   );
   const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [showImportWarning, setShowImportWarning] = useState(false);
+  const [importAcknowledged, setImportAcknowledged] = useState(false);
+  const [pendingImportFile, setPendingImportFile] = useState<File | null>(null);
   const csvInputRef = useRef<HTMLInputElement>(null);
 
-  const handleImportCSV = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !currentTrip) return;
     e.target.value = "";
+    if (!file) return;
+    setPendingImportFile(file);
+  };
+
+  const confirmImportFile = async () => {
+    if (!pendingImportFile || !currentTrip) return;
+    const file = pendingImportFile;
+    setPendingImportFile(null);
     setImporting(true);
     try {
       await api.importTripFromCSV(currentTrip.id, file);
@@ -98,6 +111,28 @@ export default function App() {
       console.error("CSV import failed:", err);
     } finally {
       setImporting(false);
+    }
+  };
+
+  const openImportWarning = () => {
+    setImportAcknowledged(false);
+    setShowImportWarning(true);
+  };
+
+  const confirmImport = () => {
+    setShowImportWarning(false);
+    csvInputRef.current?.click();
+  };
+
+  const handleExportCSV = async () => {
+    if (!currentTrip) return;
+    setExporting(true);
+    try {
+      await api.exportTripToCSV(currentTrip.id);
+    } catch (err) {
+      console.error("CSV export failed:", err);
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -620,7 +655,15 @@ export default function App() {
             className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full cursor-pointer"
           >
             <Download size={16} />
-            <span>Export Template</span>
+            <span>CSV Template</span>
+          </button>
+          <button
+            onClick={handleExportCSV}
+            disabled={exporting}
+            className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full disabled:opacity-50 cursor-pointer"
+          >
+            <Download size={16} />
+            <span>{exporting ? "Exporting…" : "Export CSV"}</span>
           </button>
           {canEdit && (
             <>
@@ -629,10 +672,10 @@ export default function App() {
                 type="file"
                 accept=".csv"
                 className="hidden"
-                onChange={handleImportCSV}
+                onChange={handleFileSelected}
               />
               <button
-                onClick={() => csvInputRef.current?.click()}
+                onClick={openImportWarning}
                 disabled={importing}
                 className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full disabled:opacity-50 cursor-pointer"
               >
@@ -716,6 +759,17 @@ export default function App() {
                   Members
                 </button>
               )}
+              <button
+                onClick={() => {
+                  handleExportCSV();
+                  setIsMobileMenuOpen(false);
+                }}
+                disabled={exporting}
+                className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                <Download size={14} />
+                {exporting ? "Exporting…" : "Export CSV"}
+              </button>
               <button
                 onClick={() => {
                   handleBackToTrips();
@@ -982,6 +1036,101 @@ export default function App() {
           tripId={currentTrip.id}
           onClose={() => setShowInviteModal(false)}
         />
+      )}
+
+      {/* Import Warning Modal */}
+      {showImportWarning && (
+        <Modal onClose={() => setShowImportWarning(false)} closeOnBackdrop={false}>
+          <div className="p-6 space-y-5">
+            <div className="flex items-start gap-4">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/15 flex items-center justify-center shrink-0">
+                <AlertTriangle size={20} className="text-amber-400" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-white text-base">Import will replace existing data</h3>
+                <p className="text-sm text-zinc-400 mt-1 leading-relaxed">
+                  The imported CSV becomes the source of truth. All current days and items will be overwritten and cannot be recovered.
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-zinc-800/60 border border-white/5 rounded-2xl p-4 space-y-2">
+              <p className="text-xs font-semibold text-zinc-400 uppercase tracking-widest">Save a backup first</p>
+              <p className="text-sm text-zinc-500">Export your current trip data before importing.</p>
+              <button
+                onClick={handleExportCSV}
+                disabled={exporting}
+                className="flex items-center gap-2 text-sm font-medium text-emerald-400 hover:text-emerald-300 transition-colors disabled:opacity-50 cursor-pointer mt-1"
+              >
+                <Download size={15} />
+                {exporting ? "Exporting…" : "Export current trip as CSV"}
+              </button>
+            </div>
+
+            <label className="flex items-start gap-3 cursor-pointer group">
+              <input
+                type="checkbox"
+                checked={importAcknowledged}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setImportAcknowledged(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded accent-emerald-500 cursor-pointer"
+              />
+              <span className="text-sm text-zinc-300 group-hover:text-white transition-colors leading-snug">
+                I understand that importing will permanently overwrite all existing trip data
+              </span>
+            </label>
+
+            <div className="flex gap-3 pt-1">
+              <button
+                onClick={() => setShowImportWarning(false)}
+                className="flex-1 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-semibold rounded-xl transition-all text-sm cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmImport}
+                disabled={!importAcknowledged}
+                className="flex-1 py-2.5 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold rounded-xl transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                Confirm Import
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Import File Confirmation Modal */}
+      {pendingImportFile && (
+        <Modal onClose={() => setPendingImportFile(null)} closeOnBackdrop={false}>
+          <div className="p-6 space-y-5">
+            <div>
+              <h3 className="font-semibold text-white text-base">Confirm import</h3>
+              <p className="text-sm text-zinc-400 mt-1">You're about to import the following file:</p>
+            </div>
+
+            <div className="flex items-center gap-3 bg-zinc-800/60 border border-white/5 rounded-xl px-4 py-3">
+              <Upload size={16} className="text-zinc-400 shrink-0" />
+              <span className="text-sm text-white font-medium truncate">{pendingImportFile.name}</span>
+            </div>
+
+            <p className="text-xs text-zinc-500">This will overwrite all existing trip data. This action cannot be undone.</p>
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => setPendingImportFile(null)}
+                className="flex-1 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-semibold rounded-xl transition-all text-sm cursor-pointer"
+              >
+                Wrong file
+              </button>
+              <button
+                onClick={confirmImportFile}
+                disabled={importing}
+                className="flex-1 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold rounded-xl transition-all text-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              >
+                {importing ? "Importing…" : "Import"}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
 
       {/* Trip Setup Modal */}

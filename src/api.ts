@@ -146,7 +146,22 @@ export async function resolveUrl(shortUrl: string): Promise<string> {
   return data.url;
 }
 
-// --- Import ---
+// --- Import / Export ---
+
+export async function exportTripToCSV(tripId: string): Promise<void> {
+  const token = localStorage.getItem('tripflow_token');
+  const res = await fetch(`${BASE}/trips/${tripId}/export-csv`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new Error('Export failed');
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `trip-${tripId}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 export async function importTripFromCSV(tripId: string, file: File): Promise<{ ok: boolean; daysCreated: number }> {
   const token = localStorage.getItem('tripflow_token');

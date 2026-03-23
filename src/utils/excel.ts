@@ -2,19 +2,31 @@ import * as XLSX from 'xlsx';
 import { DayPlan, TripItem } from '../types';
 
 export const downloadExcelTemplate = () => {
-  const data = [
-    ['Day', 'Date', 'Time', 'Type', 'Activity', 'Location', 'Google Maps Link', 'Notes'],
-    ['Day 1', '2026-03-10', '09:00', 'activity', 'Visit Eiffel Tower', 'Eiffel Tower, Paris', 'https://maps.google.com/?q=Eiffel+Tower', 'Book tickets in advance'],
-    ['Day 1', '2026-03-10', '12:30', 'food', 'Lunch at Le Comptoir', '9 Carrefour de l\'Odéon, 75006 Paris', '', 'Famous bistro'],
-    ['Day 1', '2026-03-10', '15:00', 'activity', 'Louvre Museum', 'Louvre Museum, Paris', 'https://maps.google.com/?q=Louvre+Museum', 'Closed on Tuesdays'],
-    ['Day 2', '2026-03-11', '10:00', 'activity', 'Montmartre Walk', 'Montmartre, Paris', '', 'Wear comfortable shoes'],
+  const rows = [
+    ['Date', 'Time', 'Item', 'Type', 'Notes', 'Google Map Link'],
+    ['10 Apr 2026', '9:00 AM', 'Hotel Check-in', 'Accommodation', 'King room, late checkout arranged', ''],
+    ['11 Apr 2026', '9:00 AM', 'Hotel (Night 2)', 'Accommodation', '', ''],
+    ['', '', '', '', '', ''],
+    ['10 Apr 2026', '11:00 AM', 'Visit Eiffel Tower', 'Activity', 'Book tickets in advance', 'https://maps.google.com/?q=Eiffel+Tower'],
+    ['10 Apr 2026', '1:00 PM', 'Lunch at Le Comptoir', 'Food', 'Famous bistro', ''],
+    ['10 Apr 2026', '3:00 PM', 'Louvre Museum', 'Activity', 'Closed on Tuesdays', 'https://maps.google.com/?q=Louvre+Museum'],
+    ['11 Apr 2026', '10:00 AM', 'Montmartre Walk', 'Activity', 'Wear comfortable shoes', ''],
+    ['11 Apr 2026', '7:00 PM', 'Train to Lyon', 'Travel', 'Platform 3', ''],
   ];
 
-  const ws = XLSX.utils.aoa_to_sheet(data);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Trip Plan');
+  const csv = rows
+    .map(row =>
+      row.map(cell => (cell.includes(',') || cell.includes('"') ? `"${cell.replace(/"/g, '""')}"` : cell)).join(',')
+    )
+    .join('\n');
 
-  XLSX.writeFile(wb, 'Trip_Planning_Template.xlsx');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'Trip_Planning_Template.csv';
+  a.click();
+  URL.revokeObjectURL(url);
 };
 
 export const parseTripFile = async (file: File): Promise<DayPlan[]> => {
