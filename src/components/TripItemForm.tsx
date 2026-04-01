@@ -280,48 +280,8 @@ export const TripItemForm = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
-                Latitude (Optional)
-              </label>
-              <input
-                type="number"
-                step="any"
-                placeholder="e.g. 48.8584"
-                className="w-full px-3 py-2 bg-zinc-800 border border-white/5 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all"
-                value={formData.lat || ""}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    lat: e.target.value
-                      ? parseFloat(e.target.value)
-                      : undefined,
-                  })
-                }
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
-                Longitude (Optional)
-              </label>
-              <input
-                type="number"
-                step="any"
-                placeholder="e.g. 2.2945"
-                className="w-full px-3 py-2 bg-zinc-800 border border-white/5 rounded-xl text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/50 transition-all"
-                value={formData.lng || ""}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    lng: e.target.value
-                      ? parseFloat(e.target.value)
-                      : undefined,
-                  })
-                }
-              />
-            </div>
-          </div>
+          <input type="hidden" value={formData.lat || ""} />
+          <input type="hidden" value={formData.lng || ""} />
 
           <div className="pt-4 flex gap-3">
             {item.id && onDelete && (
