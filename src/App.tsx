@@ -761,6 +761,16 @@ export default function App() {
               )}
               <button
                 onClick={() => {
+                  downloadExcelTemplate();
+                  setIsMobileMenuOpen(false);
+                }}
+                className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors cursor-pointer"
+              >
+                <Download size={14} />
+                CSV Template
+              </button>
+              <button
+                onClick={() => {
                   handleExportCSV();
                   setIsMobileMenuOpen(false);
                 }}
@@ -770,6 +780,19 @@ export default function App() {
                 <Download size={14} />
                 {exporting ? "Exporting…" : "Export CSV"}
               </button>
+              {canEdit && (
+                <button
+                  onClick={() => {
+                    openImportWarning();
+                    setIsMobileMenuOpen(false);
+                  }}
+                  disabled={importing}
+                  className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  <Upload size={14} />
+                  {importing ? "Importing…" : "Import CSV"}
+                </button>
+              )}
               <button
                 onClick={() => {
                   handleBackToTrips();
