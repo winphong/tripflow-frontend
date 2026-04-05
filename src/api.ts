@@ -4,6 +4,11 @@ const BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:3005') + '/api';
 
 let unauthorizedHandler: (() => void) | null = null;
 
+// Module-level trips cache so route beforeLoad guards can validate $tripId synchronously
+let tripsCache: Trip[] | null = null;
+export function getCachedTrips(): Trip[] | null { return tripsCache; }
+export function clearTripsCache(): void { tripsCache = null; }
+
 export function setUnauthorizedHandler(fn: () => void) {
   unauthorizedHandler = fn;
 }
@@ -73,7 +78,9 @@ export async function login(email: string, password: string): Promise<AuthRespon
 
 export async function fetchTrips(): Promise<Trip[]> {
   const res = await fetch(`${BASE}/trips`, { headers: authHeaders() });
-  return handleResponse<Trip[]>(res);
+  const trips = await handleResponse<Trip[]>(res);
+  tripsCache = trips;
+  return trips;
 }
 
 export async function createTrip(name: string): Promise<Trip> {
