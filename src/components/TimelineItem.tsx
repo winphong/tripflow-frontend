@@ -20,7 +20,7 @@ export const TimelineItem = ({
   onDelete,
   canEdit,
 }: TimelineItemProps) => (
-  <div className="relative pl-8 pb-10 last:pb-0 group">
+  <div className="relative pl-8 sm:pb-6 pb-2 last:pb-0 group">
     {/* Line */}
     <div className="absolute left-[11px] top-0 bottom-0 w-[2px] bg-white/5 group-last:bottom-auto" />
 
@@ -40,13 +40,13 @@ export const TimelineItem = ({
 
     <div
       className={cn(
-        "bg-zinc-900/50 backdrop-blur-sm rounded-2xl p-5 border transition-all duration-300",
+        "bg-zinc-900/50 backdrop-blur-sm rounded-2xl p-3 border transition-all duration-300",
         isCurrent
           ? "border-emerald-500/50 shadow-xl ring-4 ring-emerald-500/5"
           : "border-white/5 hover:border-white/10",
       )}
     >
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
         <div className="flex-1">
           <div className="flex items-center gap-3 mb-2">
             {item.time ? (
@@ -72,8 +72,10 @@ export const TimelineItem = ({
               </span>
             </div>
           </div>
-          <h3 className="text-xl font-bold text-white mb-2">{item.activity}</h3>
-          <div className="flex flex-wrap gap-4 text-sm text-zinc-400">
+          <h3 className="text-base font-semibold text-white mb-2">
+            {item.activity}
+          </h3>
+          <div className="flex flex-wrap gap-2 text-sm text-zinc-400">
             {item.location && (
               <div className="flex items-center gap-1.5">
                 <MapPin size={16} className="text-zinc-500" />
@@ -85,10 +87,10 @@ export const TimelineItem = ({
                 href={item.mapLink}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1 text-emerald-400 font-medium hover:underline"
+                className="flex items-center gap-1 text-zinc-500 hover:text-zinc-300 transition-colors"
+                title="Open in Maps"
               >
-                <ExternalLink size={14} />
-                View on Maps
+                <ExternalLink size={13} />
               </a>
             )}
           </div>

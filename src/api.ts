@@ -33,6 +33,24 @@ async function handleResponse<T>(res: Response): Promise<T> {
 
 // --- Auth ---
 
+export async function generateResetLink(email: string): Promise<{ token: string; resetUrl: string }> {
+  const res = await fetch(`${BASE}/admin/reset-link`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ email }),
+  });
+  return handleResponse<{ token: string; resetUrl: string }>(res);
+}
+
+export async function resetPassword(token: string, newPassword: string): Promise<void> {
+  const res = await fetch(`${BASE}/auth/reset-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, newPassword }),
+  });
+  await handleResponse<{ ok: boolean }>(res);
+}
+
 export async function register(email: string, password: string): Promise<AuthResponse> {
   const res = await fetch(`${BASE}/auth/register`, {
     method: 'POST',

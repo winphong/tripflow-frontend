@@ -34,6 +34,7 @@ import {
   Moon,
   Users,
   AlertTriangle,
+  Map,
 } from "lucide-react";
 import { format, parse } from "date-fns";
 import { TripItem, DayPlan, AppView, User, Trip } from "./types";
@@ -52,8 +53,16 @@ import { LoginScreen } from "./components/LoginScreen";
 import { TripSelectionScreen } from "./components/TripSelectionScreen";
 import { InviteModal } from "./components/InviteModal";
 import { Modal } from "./components/Modal";
+import { ResetPasswordScreen } from "./components/ResetPasswordScreen";
+import { AdminResetLinkScreen } from "./components/AdminResetLinkScreen";
 
-type AppScreen = "loading" | "login" | "trips" | "app";
+type AppScreen =
+  | "loading"
+  | "login"
+  | "trips"
+  | "app"
+  | "reset-password"
+  | "admin-reset";
 
 function parseHash(): { tripId?: string; view?: AppView } {
   const hash = window.location.hash.slice(1);
@@ -89,6 +98,7 @@ export default function App() {
   const [showImportWarning, setShowImportWarning] = useState(false);
   const [importAcknowledged, setImportAcknowledged] = useState(false);
   const [pendingImportFile, setPendingImportFile] = useState<File | null>(null);
+  const [mapModalItems, setMapModalItems] = useState<TripItem[] | null>(null);
   const csvInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -142,10 +152,19 @@ export default function App() {
   }, [isDark]);
 
   // Sync URL hash with active trip + view
+  const prevTripIdRef = useRef<string | null>(null);
   useEffect(() => {
     if (appScreen === "app" && currentTrip) {
-      history.replaceState(null, "", `#${currentTrip.id}/${view}`);
+      const newHash = `#${currentTrip.id}/${view}`;
+      const tripChanged = prevTripIdRef.current !== currentTrip.id;
+      prevTripIdRef.current = currentTrip.id;
+      if (tripChanged) {
+        history.replaceState(null, "", newHash);
+      } else {
+        history.pushState(null, "", newHash);
+      }
     } else if (appScreen === "trips" || appScreen === "login") {
+      prevTripIdRef.current = null;
       history.replaceState(
         null,
         "",
@@ -153,6 +172,18 @@ export default function App() {
       );
     }
   }, [view, currentTrip, appScreen]);
+
+  // Handle browser back/forward navigation
+  useEffect(() => {
+    const handlePopState = () => {
+      const { tripId, view: hashView } = parseHash();
+      if (tripId && hashView && currentTrip?.id === tripId) {
+        setView(hashView);
+      }
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [currentTrip]);
 
   const [days, setDays] = useState<DayPlan[]>([]);
   const [daysLoading, setDaysLoading] = useState(false);
@@ -166,6 +197,49 @@ export default function App() {
 
   // Init: read token from localStorage
   useEffect(() => {
+    const pathname = window.location.pathname;
+    const searchParams = new URLSearchParams(window.location.search);
+
+    if (pathname === "/reset-password" && searchParams.get("token")) {
+      setAppScreen("reset-password");
+      return;
+    }
+
+    if (pathname === "/admin") {
+      const adminToken = localStorage.getItem("tripflow_token");
+      const adminUserJson = localStorage.getItem("tripflow_user");
+      if (adminToken && adminUserJson) {
+        try {
+          const adminUser = JSON.parse(adminUserJson) as User;
+          if (adminUser.isAdmin) {
+            setCurrentUser(adminUser);
+            setAppScreen("admin-reset");
+            return;
+          }
+          // Logged in but not admin — redirect to main page
+          history.replaceState(null, "", "/");
+          setCurrentUser(adminUser);
+          api
+            .fetchTrips()
+            .then((t) => {
+              setTrips(t);
+              setAppScreen(t.length > 0 ? "trips" : "trips");
+            })
+            .catch(() => {
+              localStorage.removeItem("tripflow_token");
+              localStorage.removeItem("tripflow_user");
+              setAppScreen("login");
+            });
+          return;
+        } catch {
+          // fall through to login
+        }
+      }
+      // No session — go to login
+      setAppScreen("login");
+      return;
+    }
+
     const token = localStorage.getItem("tripflow_token");
     const userJson = localStorage.getItem("tripflow_user");
     if (token && userJson) {
@@ -566,6 +640,24 @@ export default function App() {
     return <LoginScreen onSuccess={handleLoginSuccess} />;
   }
 
+  if (appScreen === "reset-password") {
+    const token =
+      new URLSearchParams(window.location.search).get("token") ?? "";
+    return (
+      <ResetPasswordScreen
+        token={token}
+        onSuccess={() => {
+          window.history.replaceState(null, "", "/");
+          setAppScreen("login");
+        }}
+      />
+    );
+  }
+
+  if (appScreen === "admin-reset") {
+    return <AdminResetLinkScreen />;
+  }
+
   if (appScreen === "trips") {
     return (
       <TripSelectionScreen
@@ -962,15 +1054,15 @@ export default function App() {
           )}
 
           {view === "itinerary" && (
-            <div className="max-w-3xl mx-auto space-y-12">
+            <div className="max-w-3xl mx-auto space-y-8">
               {days.map((day, idx) => (
                 <div key={day.id} className="relative">
-                  <div className="flex items-center gap-4 mb-8">
-                    <div className="w-12 h-12 rounded-2xl bg-zinc-900 border border-white/10 flex items-center justify-center text-xl font-bold">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-9 h-9 rounded-2xl bg-zinc-900 border border-white/10 flex items-center justify-center text-base font-bold">
                       {idx + 1}
                     </div>
-                    <div>
-                      <h3 className="text-xl font-bold">
+                    <div className="flex-1">
+                      <h3 className="text-base font-semibold">
                         {format(
                           parse(day.date, "yyyy-MM-dd", new Date()),
                           "EEEE, MMM do",
@@ -980,6 +1072,15 @@ export default function App() {
                         {day.items.length} items planned
                       </p>
                     </div>
+                    {day.items.some((i) => i.lat != null && i.lng != null) && (
+                      <button
+                        onClick={() => setMapModalItems(day.items)}
+                        className="p-2 text-zinc-500 hover:text-emerald-400 hover:bg-white/5 rounded-lg transition-colors cursor-pointer"
+                        title="View day map"
+                      >
+                        <Map size={16} />
+                      </button>
+                    )}
                   </div>
 
                   <div className="space-y-4 ml-2 sm:ml-6 sm:pl-10 pl-4 border-l border-white/5">
@@ -1006,14 +1107,18 @@ export default function App() {
                         );
                       })}
                   </div>
-
-                  {day.items.some((i) => i.lat != null && i.lng != null) && (
-                    <div className="mt-6 h-[400px] ml-2 sm:ml-6">
-                      <DayMap items={day.items} />
-                    </div>
-                  )}
                 </div>
               ))}
+              {mapModalItems && (
+                <Modal
+                  onClose={() => setMapModalItems(null)}
+                  className="max-w-lg"
+                >
+                  <div className="h-[60vh] w-full min-w-[300px]">
+                    <DayMap items={mapModalItems} />
+                  </div>
+                </Modal>
+              )}
             </div>
           )}
         </div>
@@ -1063,23 +1168,33 @@ export default function App() {
 
       {/* Import Warning Modal */}
       {showImportWarning && (
-        <Modal onClose={() => setShowImportWarning(false)} closeOnBackdrop={false}>
+        <Modal
+          onClose={() => setShowImportWarning(false)}
+          closeOnBackdrop={false}
+        >
           <div className="p-6 space-y-5">
             <div className="flex items-start gap-4">
               <div className="w-10 h-10 rounded-xl bg-amber-500/15 flex items-center justify-center shrink-0">
                 <AlertTriangle size={20} className="text-amber-400" />
               </div>
               <div>
-                <h3 className="font-semibold text-white text-base">Import will replace existing data</h3>
+                <h3 className="font-semibold text-white text-base">
+                  Import will replace existing data
+                </h3>
                 <p className="text-sm text-zinc-400 mt-1 leading-relaxed">
-                  The imported CSV becomes the source of truth. All current days and items will be overwritten and cannot be recovered.
+                  The imported CSV becomes the source of truth. All current days
+                  and items will be overwritten and cannot be recovered.
                 </p>
               </div>
             </div>
 
             <div className="bg-zinc-800/60 border border-white/5 rounded-2xl p-4 space-y-2">
-              <p className="text-xs font-semibold text-zinc-400 uppercase tracking-widest">Save a backup first</p>
-              <p className="text-sm text-zinc-500">Export your current trip data before importing.</p>
+              <p className="text-xs font-semibold text-zinc-400 uppercase tracking-widest">
+                Save a backup first
+              </p>
+              <p className="text-sm text-zinc-500">
+                Export your current trip data before importing.
+              </p>
               <button
                 onClick={handleExportCSV}
                 disabled={exporting}
@@ -1094,11 +1209,14 @@ export default function App() {
               <input
                 type="checkbox"
                 checked={importAcknowledged}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setImportAcknowledged(e.target.checked)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                  setImportAcknowledged(e.target.checked)
+                }
                 className="mt-0.5 w-4 h-4 rounded accent-emerald-500 cursor-pointer"
               />
               <span className="text-sm text-zinc-300 group-hover:text-white transition-colors leading-snug">
-                I understand that importing will permanently overwrite all existing trip data
+                I understand that importing will permanently overwrite all
+                existing trip data
               </span>
             </label>
 
@@ -1123,19 +1241,31 @@ export default function App() {
 
       {/* Import File Confirmation Modal */}
       {pendingImportFile && (
-        <Modal onClose={() => setPendingImportFile(null)} closeOnBackdrop={false}>
+        <Modal
+          onClose={() => setPendingImportFile(null)}
+          closeOnBackdrop={false}
+        >
           <div className="p-6 space-y-5">
             <div>
-              <h3 className="font-semibold text-white text-base">Confirm import</h3>
-              <p className="text-sm text-zinc-400 mt-1">You're about to import the following file:</p>
+              <h3 className="font-semibold text-white text-base">
+                Confirm import
+              </h3>
+              <p className="text-sm text-zinc-400 mt-1">
+                You're about to import the following file:
+              </p>
             </div>
 
             <div className="flex items-center gap-3 bg-zinc-800/60 border border-white/5 rounded-xl px-4 py-3">
               <Upload size={16} className="text-zinc-400 shrink-0" />
-              <span className="text-sm text-white font-medium truncate">{pendingImportFile.name}</span>
+              <span className="text-sm text-white font-medium truncate">
+                {pendingImportFile.name}
+              </span>
             </div>
 
-            <p className="text-xs text-zinc-500">This will overwrite all existing trip data. This action cannot be undone.</p>
+            <p className="text-xs text-zinc-500">
+              This will overwrite all existing trip data. This action cannot be
+              undone.
+            </p>
 
             <div className="flex gap-3">
               <button
