@@ -75,7 +75,7 @@ export const TimelineItem = ({
           <h3 className="text-base font-semibold text-white mb-2">
             {item.activity}
           </h3>
-          <div className="flex flex-wrap gap-2 text-sm text-zinc-400">
+          <div className="flex flex-wrap gap-2 text-sm text-zinc-400 overflow-hidden">
             {item.location && (
               <div className="flex items-center gap-1.5">
                 <MapPin size={16} className="text-zinc-500" />

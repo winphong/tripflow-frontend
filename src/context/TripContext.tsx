@@ -59,6 +59,7 @@ interface TripContextValue {
   handleDragStart: (event: DragStartEvent) => void;
   handleDragOver: (event: DragOverEvent) => void;
   handleDragEnd: (event: DragEndEvent) => void;
+  moveItem: (itemId: string, direction: 'up' | 'down') => void;
   saveItem: (dayId: string | undefined, item: Partial<TripItem>) => void;
   deleteItem: (id: string) => void;
   handleTripSetup: (newDays: Omit<DayPlan, 'items'>[]) => Promise<void>;
@@ -262,7 +263,6 @@ export function TripProvider({
   }, [days]);
 
   const dragOriginDayRef = useRef<string | null>(null);
-  const dragCurrentContainerRef = useRef<string | null>(null);
 
   const findContainer = useCallback((id: string) => {
     if (daysRef.current.some((d) => d.id === id)) return id;
@@ -272,10 +272,8 @@ export function TripProvider({
   const handleDragStart = useCallback((event: DragStartEvent) => {
     const id = event.active.id as string;
     setActiveId(id);
-    const originDay =
+    dragOriginDayRef.current =
       daysRef.current.find((d) => d.items.some((i) => i.id === id))?.id ?? null;
-    dragOriginDayRef.current = originDay;
-    dragCurrentContainerRef.current = originDay;
   }, []);
 
   const handleDragOver = useCallback((event: DragOverEvent) => {
@@ -295,8 +293,6 @@ export function TripProvider({
 
       if (!activeContainer || !overContainer || activeContainer === overContainer)
         return prev;
-
-      dragCurrentContainerRef.current = overContainer;
 
       const activeDay = prev.find((d) => d.id === activeContainer)!;
       const overDay = prev.find((d) => d.id === overContainer)!;
@@ -334,9 +330,7 @@ export function TripProvider({
     (event: DragEndEvent) => {
       const { active, over } = event;
       const originalDayId = dragOriginDayRef.current;
-      const currentContainer = dragCurrentContainerRef.current;
       dragOriginDayRef.current = null;
-      dragCurrentContainerRef.current = null;
 
       if (!over) {
         setActiveId(null);
@@ -345,59 +339,47 @@ export function TripProvider({
 
       const activeItemId = active.id as string;
       const overId = over.id as string;
-      const isCrossContainer =
-        originalDayId && currentContainer && originalDayId !== currentContainer;
 
-      if (!isCrossContainer) {
-        const activeContainer = findContainer(activeItemId);
-        const overContainer = findContainer(overId);
-        if (
-          activeContainer &&
-          overContainer &&
-          activeContainer === overContainer
-        ) {
-          const activeDay = daysRef.current.find((d) => d.id === activeContainer);
-          if (activeDay) {
-            const activeIndex = activeDay.items.findIndex(
-              (i) => i.id === activeItemId,
-            );
-            const overIndex = activeDay.items.findIndex((i) => i.id === overId);
-            if (
-              activeIndex !== overIndex &&
-              activeIndex !== -1 &&
-              overIndex !== -1
-            ) {
-              const reordered = arrayMove<TripItem>(activeDay.items, activeIndex, overIndex);
-              setDays((prev) =>
-                prev.map((d) =>
-                  d.id === activeContainer ? { ...d, items: reordered } : d,
-                ),
-              );
-              api
-                .reorderItems(trip.id, activeContainer, reordered.map((i) => i.id))
-                .catch(console.error);
-            }
-          }
-        }
-      }
+      // `handleDragOver` only moves the item's container membership the
+      // moment it first crosses into a new day - it does not keep refining
+      // position as you continue hovering within that day. So resolve the
+      // final position here, from fresh state, against whatever you're
+      // actually over at drop time, rather than trusting wherever the item
+      // happened to land mid-drag.
+      const activeContainer = findContainer(activeItemId);
+      const overContainer = findContainer(overId);
 
-      if (isCrossContainer) {
-        const destDay = daysRef.current.find((d) => d.id === currentContainer);
-        const item = destDay?.items.find((i) => i.id === activeItemId);
-        if (item && destDay) {
-          api
-            .createItem(trip.id, currentContainer!, item)
-            .then(() =>
-              api.reorderItems(
-                trip.id,
-                currentContainer!,
-                destDay.items.map((i) => i.id),
+      if (activeContainer && overContainer && activeContainer === overContainer) {
+        const day = daysRef.current.find((d) => d.id === activeContainer);
+        if (day) {
+          const activeIndex = day.items.findIndex((i) => i.id === activeItemId);
+          const overIndex = day.items.findIndex((i) => i.id === overId);
+
+          let finalItems = day.items;
+          if (activeIndex !== -1 && overIndex !== -1 && activeIndex !== overIndex) {
+            finalItems = arrayMove<TripItem>(day.items, activeIndex, overIndex);
+            setDays((prev) =>
+              prev.map((d) =>
+                d.id === activeContainer ? { ...d, items: finalItems } : d,
               ),
-            )
-            .catch(console.error);
-          api
-            .deleteItem(trip.id, originalDayId!, activeItemId)
-            .catch(console.error);
+            );
+          }
+
+          if (originalDayId && originalDayId !== activeContainer) {
+            api
+              .moveItemToDay(
+                trip.id,
+                activeItemId,
+                originalDayId,
+                activeContainer,
+                finalItems.map((i) => i.id),
+              )
+              .catch(console.error);
+          } else if (finalItems !== day.items) {
+            api
+              .reorderItems(trip.id, activeContainer, finalItems.map((i) => i.id))
+              .catch(console.error);
+          }
         }
       }
 
@@ -406,9 +388,84 @@ export function TripProvider({
     [findContainer, trip.id],
   );
 
+  const moveItem = useCallback(
+    (itemId: string, direction: 'up' | 'down') => {
+      const currentDays = daysRef.current;
+      const dayIndex = currentDays.findIndex((d) =>
+        d.items.some((i) => i.id === itemId),
+      );
+      if (dayIndex === -1) return;
+
+      const day = currentDays[dayIndex];
+      const sortable = day.items.filter((i) => i.time);
+      const posInSortable = sortable.findIndex((i) => i.id === itemId);
+      if (posInSortable === -1) return;
+
+      const atBoundary =
+        (direction === 'up' && posInSortable === 0) ||
+        (direction === 'down' && posInSortable === sortable.length - 1);
+
+      if (!atBoundary) {
+        const swapWithId =
+          sortable[posInSortable + (direction === 'up' ? -1 : 1)].id;
+        const fromIndex = day.items.findIndex((i) => i.id === itemId);
+        const toIndex = day.items.findIndex((i) => i.id === swapWithId);
+        const reordered = arrayMove<TripItem>(day.items, fromIndex, toIndex);
+        setDays((prev) =>
+          prev.map((d) => (d.id === day.id ? { ...d, items: reordered } : d)),
+        );
+        api
+          .reorderItems(trip.id, day.id, reordered.map((i) => i.id))
+          .catch(console.error);
+        return;
+      }
+
+      const targetDayIndex = direction === 'up' ? dayIndex - 1 : dayIndex + 1;
+      const targetDay = currentDays[targetDayIndex];
+      if (!targetDay) return;
+
+      const item = day.items.find((i) => i.id === itemId)!;
+      const remainingItems = day.items.filter((i) => i.id !== itemId);
+
+      const destPinned = targetDay.items.filter((i) => !i.time);
+      const destSortable = targetDay.items.filter((i) => i.time);
+      const newDestItems =
+        direction === 'down'
+          ? [...destPinned, item, ...destSortable]
+          : [...destPinned, ...destSortable, item];
+
+      setDays((prev) =>
+        prev.map((d) => {
+          if (d.id === day.id) return { ...d, items: remainingItems };
+          if (d.id === targetDay.id) return { ...d, items: newDestItems };
+          return d;
+        }),
+      );
+
+      api
+        .moveItemToDay(
+          trip.id,
+          itemId,
+          day.id,
+          targetDay.id,
+          newDestItems.map((i) => i.id),
+        )
+        .catch(console.error);
+    },
+    [trip.id],
+  );
+
   const collisionDetection: CollisionDetection = useCallback((args) => {
     const pointerHits = pointerWithin(args);
     if (pointerHits.length > 0) {
+      // Day columns are droppables that wrap their items, so hovering an
+      // item reports collisions with both the item and its parent day.
+      // Prefer the item-level hit so drops land at the hovered position
+      // instead of always resolving to the day container (i.e. the end).
+      const dayIds = new Set(daysRef.current.map((d) => d.id));
+      const itemHit = pointerHits.find((c) => !dayIds.has(c.id as string));
+      if (itemHit) return [itemHit];
+
       const firstId = getFirstCollision(pointerHits, 'id');
       if (firstId != null) return pointerHits;
     }
@@ -451,6 +508,7 @@ export function TripProvider({
         handleDragStart,
         handleDragOver,
         handleDragEnd,
+        moveItem,
         saveItem,
         deleteItem,
         handleTripSetup,

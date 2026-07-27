@@ -161,6 +161,21 @@ export async function deleteItem(tripId: string, dayId: string, id: string): Pro
   await handleResponse<{ ok: boolean }>(res);
 }
 
+export async function moveItemToDay(
+  tripId: string,
+  itemId: string,
+  fromDayId: string,
+  toDayId: string,
+  toItemIds: string[],
+): Promise<void> {
+  const res = await fetch(`${BASE}/trips/${tripId}/items/${itemId}/move`, {
+    method: 'PUT',
+    headers: authHeaders(),
+    body: JSON.stringify({ fromDayId, toDayId, toItemIds }),
+  });
+  await handleResponse<{ ok: boolean }>(res);
+}
+
 // --- Utilities ---
 
 export async function resolveUrl(shortUrl: string): Promise<string> {

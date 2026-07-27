@@ -14,6 +14,9 @@ interface KanbanColumnProps {
   day: DayPlan;
   onAddItem: (dayId: string) => void;
   onEditItem: (item: TripItem) => void;
+  onMoveItem: (itemId: string, direction: 'up' | 'down') => void;
+  isFirstDay: boolean;
+  isLastDay: boolean;
   canEdit: boolean;
 }
 
@@ -54,7 +57,15 @@ const PinnedItem = ({
 );
 
 export const KanbanColumn = React.memo(
-  ({ day, onAddItem, onEditItem, canEdit }: KanbanColumnProps) => {
+  ({
+    day,
+    onAddItem,
+    onEditItem,
+    onMoveItem,
+    isFirstDay,
+    isLastDay,
+    canEdit,
+  }: KanbanColumnProps) => {
     const { setNodeRef } = useDroppable({ id: day.id });
 
     const pinnedItems = day.items.filter((i) => !i.time);
@@ -97,12 +108,16 @@ export const KanbanColumn = React.memo(
             items={sortableItems.map((i) => i.id)}
             strategy={verticalListSortingStrategy}
           >
-            {sortableItems.map((item) => (
+            {sortableItems.map((item, index) => (
               <SortableItem
                 key={item.id}
                 item={item}
                 onEdit={onEditItem}
                 canEdit={canEdit}
+                canMoveUp={index > 0 || !isFirstDay}
+                canMoveDown={index < sortableItems.length - 1 || !isLastDay}
+                onMoveUp={() => onMoveItem(item.id, 'up')}
+                onMoveDown={() => onMoveItem(item.id, 'down')}
               />
             ))}
           </SortableContext>

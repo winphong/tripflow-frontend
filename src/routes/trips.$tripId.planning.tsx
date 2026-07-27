@@ -24,6 +24,7 @@ function PlanningView() {
     handleDragStart,
     handleDragOver,
     handleDragEnd,
+    moveItem,
     activeId,
     activeItem,
     canEdit,
@@ -84,12 +85,15 @@ function PlanningView() {
         </div>
       )}
       <div className="flex flex-col md:flex-row gap-6 pb-8 md:min-h-full md:overflow-x-auto">
-        {days.map((day) => (
+        {days.map((day, index) => (
           <KanbanColumn
             key={day.id}
             day={day}
             onAddItem={(dayId) => setEditingItem({ dayId, item: {} })}
             onEditItem={(item) => setEditingItem({ dayId: day.id, item })}
+            onMoveItem={moveItem}
+            isFirstDay={index === 0}
+            isLastDay={index === days.length - 1}
             canEdit={canEdit}
           />
         ))}
