@@ -201,18 +201,46 @@ export function TripProvider({
   // --- Items ---
   const saveItem = (dayId: string | undefined, item: Partial<TripItem>) => {
     if (item.id) {
-      setDays((prev) =>
-        prev.map((d) => ({
-          ...d,
-          items: d.items.map((i) =>
-            i.id === item.id ? ({ ...i, ...item } as TripItem) : i,
-          ),
-        })),
-      );
-      const existingDayId =
-        dayId ?? days.find((d) => d.items.some((i) => i.id === item.id))?.id;
-      if (existingDayId)
-        api.updateItem(trip.id, existingDayId, item.id, item).catch(console.error);
+      const sourceDay = days.find((d) => d.items.some((i) => i.id === item.id));
+      const sourceDayId = sourceDay?.id;
+      const targetDayId = dayId ?? sourceDayId;
+
+      if (sourceDay && targetDayId && targetDayId !== sourceDayId) {
+        const targetDay = days.find((d) => d.id === targetDayId);
+        const existing = sourceDay.items.find((i) => i.id === item.id)!;
+        const merged = { ...existing, ...item } as TripItem;
+        const toItemIds = [
+          ...(targetDay?.items.map((i) => i.id) ?? []),
+          merged.id,
+        ];
+
+        setDays((prev) =>
+          prev.map((d) => {
+            if (d.id === sourceDayId)
+              return { ...d, items: d.items.filter((i) => i.id !== item.id) };
+            if (d.id === targetDayId)
+              return { ...d, items: [...d.items, merged] };
+            return d;
+          }),
+        );
+
+        api.updateItem(trip.id, sourceDayId!, item.id, item).catch(console.error);
+        api
+          .moveItemToDay(trip.id, item.id, sourceDayId!, targetDayId, toItemIds)
+          .catch(console.error);
+      } else {
+        setDays((prev) =>
+          prev.map((d) => ({
+            ...d,
+            items: d.items.map((i) =>
+              i.id === item.id ? ({ ...i, ...item } as TripItem) : i,
+            ),
+          })),
+        );
+        const existingDayId = targetDayId ?? sourceDayId;
+        if (existingDayId)
+          api.updateItem(trip.id, existingDayId, item.id, item).catch(console.error);
+      }
     } else {
       const newItem = {
         ...item,

@@ -1,13 +1,15 @@
 import React, { useState } from "react";
+import { format, parseISO } from "date-fns";
 import { Map, X, Loader } from "lucide-react";
 import { TripItem } from "../types";
 import { Modal } from "./Modal";
 import { Select } from "./Select";
 import * as api from "../api";
+import { useTripContext } from "../context/TripContext";
 
 interface TripItemFormProps {
   item: Partial<TripItem>;
-  onSave: (item: TripItem) => void;
+  onSave: (item: TripItem, dayId?: string) => void;
   onCancel: () => void;
   onDelete?: (id: string) => void;
 }
@@ -18,8 +20,16 @@ export const TripItemForm = ({
   onCancel,
   onDelete,
 }: TripItemFormProps) => {
+  const { days } = useTripContext();
   const [formData, setFormData] = useState<Partial<TripItem>>(item);
   const [syncing, setSyncing] = useState(false);
+
+  const currentDayId = item.id
+    ? days.find((d) => d.items.some((i) => i.id === item.id))?.id
+    : undefined;
+  const [selectedDayId, setSelectedDayId] = useState<string | undefined>(
+    currentDayId,
+  );
 
   const extractPlaceFromUrl = (url: string): string | null => {
     // /maps/place/Place+Name/@ — most common share link
@@ -126,11 +136,14 @@ export const TripItemForm = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSave({
-      ...formData,
-      lat: formData.lat ?? null,
-      lng: formData.lng ?? null,
-    } as unknown as TripItem);
+    onSave(
+      {
+        ...formData,
+        lat: formData.lat ?? null,
+        lng: formData.lng ?? null,
+      } as unknown as TripItem,
+      item.id ? selectedDayId : undefined,
+    );
   };
 
   return (
@@ -220,6 +233,25 @@ export const TripItemForm = ({
             </Select>
           </div>
         </div>
+
+        {item.id && (
+          <div className="space-y-1">
+            <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+              Date
+            </label>
+            <Select
+              className="w-full"
+              value={selectedDayId ?? ""}
+              onChange={(e) => setSelectedDayId(e.target.value)}
+            >
+              {days.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {format(parseISO(d.date), "EEE, MMM d")}
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
 
         <div className="space-y-1">
           <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">

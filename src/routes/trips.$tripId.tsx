@@ -535,7 +535,7 @@ function TripShell() {
       {editingItem && (
         <TripItemForm
           item={editingItem.item}
-          onSave={(item) => saveItem(editingItem.dayId, item)}
+          onSave={(item, dayId) => saveItem(dayId ?? editingItem.dayId, item)}
           onCancel={() => setEditingItem(null)}
           onDelete={
             editingItem.item.id
