@@ -1,16 +1,15 @@
-import React from 'react';
-import { createRoute } from '@tanstack/react-router';
-import { tripIdRoute } from './trips.$tripId';
-import { Map } from 'lucide-react';
-import { format, parse } from 'date-fns';
-import { TimelineItem } from '../components/TimelineItem';
-import { DayMap } from '../components/DayMap';
-import { Modal } from '../components/Modal';
-import { useTripContext } from '../context/TripContext';
+import { createRoute } from "@tanstack/react-router";
+import { tripIdRoute } from "./trips.$tripId";
+import { Map } from "lucide-react";
+import { format, parse } from "date-fns";
+import { TimelineItem } from "../components/TimelineItem";
+import { DayMap } from "../components/DayMap";
+import { Modal } from "../components/Modal";
+import { useTripContext } from "../context/TripContext";
 
 export const itineraryRoute = createRoute({
   getParentRoute: () => tripIdRoute,
-  path: 'itinerary',
+  path: "itinerary",
   component: ItineraryView,
 });
 
@@ -35,8 +34,8 @@ function ItineraryView() {
             <div className="flex-1">
               <h3 className="text-base font-semibold">
                 {format(
-                  parse(day.date, 'yyyy-MM-dd', new Date()),
-                  'EEEE, MMM do',
+                  parse(day.date, "yyyy-MM-dd", new Date()),
+                  "EEEE, MMM do",
                 )}
               </h3>
               <p className="text-sm text-zinc-400">
@@ -54,7 +53,7 @@ function ItineraryView() {
             )}
           </div>
 
-          <div className="space-y-4 ml-2 sm:ml-6 sm:pl-10 pl-4 border-l border-white/5">
+          <div className="space-y-4 border-white/5">
             {[...day.items]
               .sort((a, b) => {
                 if (!a.time && !b.time) return 0;
@@ -66,7 +65,7 @@ function ItineraryView() {
                 <TimelineItem
                   key={item.id}
                   item={item}
-                  isCurrent={false}
+                  date={day.date}
                   onEdit={() => setEditingItem({ dayId: day.id, item })}
                   onDelete={() => deleteItem(item.id)}
                   canEdit={canEdit}

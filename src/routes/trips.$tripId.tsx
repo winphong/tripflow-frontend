@@ -1,11 +1,11 @@
-import React from 'react';
+import React from "react";
 import {
   createRoute,
   redirect,
   Outlet,
   useNavigate,
   useRouterState,
-} from '@tanstack/react-router';
+} from "@tanstack/react-router";
 import {
   Download,
   Upload,
@@ -22,30 +22,31 @@ import {
   Moon,
   Users,
   AlertTriangle,
-} from 'lucide-react';
-import { tripsRoute } from './trips';
-import { TripProvider, useTripContext } from '../context/TripContext';
-import { useAuth } from '../context/AuthContext';
-import { SidebarItem } from '../components/SidebarItem';
-import { TripItemForm } from '../components/TripItemForm';
-import { TripSetupModal } from '../components/TripSetupModal';
-import { InviteModal } from '../components/InviteModal';
-import { Modal } from '../components/Modal';
-import { downloadExcelTemplate } from '../utils/excel';
-import * as api from '../api';
-import { cn } from '../utils/cn';
-import type { Trip } from '../types';
+  RefreshCw,
+} from "lucide-react";
+import { tripsRoute } from "./trips";
+import { TripProvider, useTripContext } from "../context/TripContext";
+import { useAuth } from "../context/AuthContext";
+import { SidebarItem } from "../components/SidebarItem";
+import { TripItemForm } from "../components/TripItemForm";
+import { TripSetupModal } from "../components/TripSetupModal";
+import { InviteModal } from "../components/InviteModal";
+import { Modal } from "../components/Modal";
+import { downloadExcelTemplate } from "../utils/excel";
+import * as api from "../api";
+import { cn } from "../utils/cn";
+import type { Trip } from "../types";
 
 export const tripIdRoute = createRoute({
   getParentRoute: () => tripsRoute,
-  path: '$tripId',
+  path: "$tripId",
   loader: async ({ params }): Promise<{ trip: Trip }> => {
     let trips = api.getCachedTrips();
     if (!trips) {
       trips = await api.fetchTrips();
     }
     const trip = trips.find((t) => t.id === params.tripId);
-    if (!trip) throw redirect({ to: '/trips' });
+    if (!trip) throw redirect({ to: "/trips" });
     return { trip };
   },
   component: TripLayout,
@@ -68,6 +69,8 @@ function TripShell() {
   const {
     currentTrip,
     days,
+    daysLoading,
+    refetchDays,
     isMobileMenuOpen,
     setIsMobileMenuOpen,
     showTripSetup,
@@ -99,17 +102,17 @@ function TripShell() {
 
   const tripId = currentTrip.id;
   const pathname = location.pathname;
-  const isView = (view: string) => pathname.endsWith('/' + view);
+  const isView = (view: string) => pathname.endsWith("/" + view);
 
   // Current view name for header
-  const viewName = pathname.split('/').pop() ?? 'planning';
+  const viewName = pathname.split("/").pop() ?? "planning";
 
-  const goTo = (view: 'overview' | 'planning' | 'itinerary') => {
-    if (view === 'overview')
-      navigate({ to: '/trips/$tripId/overview', params: { tripId } });
-    else if (view === 'planning')
-      navigate({ to: '/trips/$tripId/planning', params: { tripId } });
-    else navigate({ to: '/trips/$tripId/itinerary', params: { tripId } });
+  const goTo = (view: "overview" | "planning" | "itinerary") => {
+    if (view === "overview")
+      navigate({ to: "/trips/$tripId/overview", params: { tripId } });
+    else if (view === "planning")
+      navigate({ to: "/trips/$tripId/planning", params: { tripId } });
+    else navigate({ to: "/trips/$tripId/itinerary", params: { tripId } });
   };
 
   return (
@@ -128,20 +131,20 @@ function TripShell() {
             <SidebarItem
               icon={<LayoutDashboard size={20} />}
               label="Overview"
-              active={isView('overview')}
-              onClick={() => goTo('overview')}
+              active={isView("overview")}
+              onClick={() => goTo("overview")}
             />
             <SidebarItem
               icon={<KanbanIcon size={20} />}
               label="Planning"
-              active={isView('planning')}
-              onClick={() => goTo('planning')}
+              active={isView("planning")}
+              onClick={() => goTo("planning")}
             />
             <SidebarItem
               icon={<ListTodo size={20} />}
               label="Itinerary"
-              active={isView('itinerary')}
-              onClick={() => goTo('itinerary')}
+              active={isView("itinerary")}
+              onClick={() => goTo("itinerary")}
             />
           </nav>
         </div>
@@ -168,9 +171,9 @@ function TripShell() {
             className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full cursor-pointer"
           >
             <CalendarDays size={16} />
-            <span>{days.length > 0 ? 'Edit Trip Dates' : 'Set Up Trip'}</span>
+            <span>{days.length > 0 ? "Edit Trip Dates" : "Set Up Trip"}</span>
           </button>
-          {(!currentTrip.role || currentTrip.role === 'owner') && (
+          {(!currentTrip.role || currentTrip.role === "owner") && (
             <button
               onClick={() => setShowInviteModal(true)}
               className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full cursor-pointer"
@@ -192,7 +195,7 @@ function TripShell() {
             className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full disabled:opacity-50 cursor-pointer"
           >
             <Download size={16} />
-            <span>{exporting ? 'Exporting…' : 'Export CSV'}</span>
+            <span>{exporting ? "Exporting…" : "Export CSV"}</span>
           </button>
           {canEdit && (
             <>
@@ -209,7 +212,7 @@ function TripShell() {
                 className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full disabled:opacity-50 cursor-pointer"
               >
                 <Upload size={16} />
-                <span>{importing ? 'Importing…' : 'Import CSV'}</span>
+                <span>{importing ? "Importing…" : "Import CSV"}</span>
               </button>
             </>
           )}
@@ -243,20 +246,29 @@ function TripShell() {
               <SidebarItem
                 icon={<LayoutDashboard size={20} />}
                 label="Overview"
-                active={isView('overview')}
-                onClick={() => { goTo('overview'); setIsMobileMenuOpen(false); }}
+                active={isView("overview")}
+                onClick={() => {
+                  goTo("overview");
+                  setIsMobileMenuOpen(false);
+                }}
               />
               <SidebarItem
                 icon={<KanbanIcon size={20} />}
                 label="Planning"
-                active={isView('planning')}
-                onClick={() => { goTo('planning'); setIsMobileMenuOpen(false); }}
+                active={isView("planning")}
+                onClick={() => {
+                  goTo("planning");
+                  setIsMobileMenuOpen(false);
+                }}
               />
               <SidebarItem
                 icon={<ListTodo size={20} />}
                 label="Itinerary"
-                active={isView('itinerary')}
-                onClick={() => { goTo('itinerary'); setIsMobileMenuOpen(false); }}
+                active={isView("itinerary")}
+                onClick={() => {
+                  goTo("itinerary");
+                  setIsMobileMenuOpen(false);
+                }}
               />
             </nav>
 
@@ -267,7 +279,7 @@ function TripShell() {
               <p className="text-sm font-semibold text-white">
                 {currentTrip.name}
               </p>
-              {(!currentTrip.role || currentTrip.role === 'owner') && (
+              {(!currentTrip.role || currentTrip.role === "owner") && (
                 <button
                   onClick={() => {
                     setShowInviteModal(true);
@@ -298,7 +310,7 @@ function TripShell() {
                 className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
               >
                 <Download size={14} />
-                {exporting ? 'Exporting…' : 'Export CSV'}
+                {exporting ? "Exporting…" : "Export CSV"}
               </button>
               {canEdit && (
                 <button
@@ -310,7 +322,7 @@ function TripShell() {
                   className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   <Upload size={14} />
-                  {importing ? 'Importing…' : 'Import CSV'}
+                  {importing ? "Importing…" : "Import CSV"}
                 </button>
               )}
               <button
@@ -346,10 +358,23 @@ function TripShell() {
             <span className="hidden sm:block text-sm text-zinc-500">
               {currentUser?.email}
             </span>
+            {isView("planning") && (
+              <button
+                onClick={() => refetchDays()}
+                disabled={daysLoading}
+                className="p-2 text-zinc-400 hover:text-white transition-colors rounded-lg hover:bg-white/5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                title="Refresh itinerary items"
+              >
+                <RefreshCw
+                  size={18}
+                  className={daysLoading ? "animate-spin" : undefined}
+                />
+              </button>
+            )}
             <button
               onClick={() => setIsDark((d) => !d)}
               className="p-2 text-zinc-400 hover:text-white transition-colors rounded-lg hover:bg-white/5 cursor-pointer"
-              title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={isDark ? "Switch to light mode" : "Switch to dark mode"}
             >
               {isDark ? <Sun size={18} /> : <Moon size={18} />}
             </button>
@@ -371,22 +396,31 @@ function TripShell() {
         {/* Mobile Bottom Nav */}
         <nav className="md:hidden h-16 border-t border-white/5 bg-zinc-900/80 backdrop-blur-lg flex items-center justify-around px-2">
           <button
-            onClick={() => goTo('overview')}
-            className={cn('flex flex-col items-center gap-1 px-4 py-1 rounded-xl transition-colors cursor-pointer', isView('overview') ? 'text-emerald-400' : 'text-zinc-500')}
+            onClick={() => goTo("overview")}
+            className={cn(
+              "flex flex-col items-center gap-1 px-4 py-1 rounded-xl transition-colors cursor-pointer",
+              isView("overview") ? "text-emerald-400" : "text-zinc-500",
+            )}
           >
             <LayoutDashboard size={20} />
             <span className="text-[10px] font-medium">Overview</span>
           </button>
           <button
-            onClick={() => goTo('planning')}
-            className={cn('flex flex-col items-center gap-1 px-4 py-1 rounded-xl transition-colors cursor-pointer', isView('planning') ? 'text-emerald-400' : 'text-zinc-500')}
+            onClick={() => goTo("planning")}
+            className={cn(
+              "flex flex-col items-center gap-1 px-4 py-1 rounded-xl transition-colors cursor-pointer",
+              isView("planning") ? "text-emerald-400" : "text-zinc-500",
+            )}
           >
             <KanbanIcon size={20} />
             <span className="text-[10px] font-medium">Planning</span>
           </button>
           <button
-            onClick={() => goTo('itinerary')}
-            className={cn('flex flex-col items-center gap-1 px-4 py-1 rounded-xl transition-colors cursor-pointer', isView('itinerary') ? 'text-emerald-400' : 'text-zinc-500')}
+            onClick={() => goTo("itinerary")}
+            className={cn(
+              "flex flex-col items-center gap-1 px-4 py-1 rounded-xl transition-colors cursor-pointer",
+              isView("itinerary") ? "text-emerald-400" : "text-zinc-500",
+            )}
           >
             <ListTodo size={20} />
             <span className="text-[10px] font-medium">Itinerary</span>
@@ -437,7 +471,7 @@ function TripShell() {
                 className="flex items-center gap-2 text-sm font-medium text-emerald-400 hover:text-emerald-300 transition-colors disabled:opacity-50 cursor-pointer mt-1"
               >
                 <Download size={15} />
-                {exporting ? 'Exporting…' : 'Export current trip as CSV'}
+                {exporting ? "Exporting…" : "Export current trip as CSV"}
               </button>
             </div>
 
@@ -515,7 +549,7 @@ function TripShell() {
                 disabled={importing}
                 className="flex-1 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold rounded-xl transition-all text-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
-                {importing ? 'Importing…' : 'Import'}
+                {importing ? "Importing…" : "Import"}
               </button>
             </div>
           </div>

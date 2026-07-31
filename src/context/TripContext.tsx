@@ -31,6 +31,7 @@ interface TripContextValue {
   days: DayPlan[];
   setDays: React.Dispatch<React.SetStateAction<DayPlan[]>>;
   daysLoading: boolean;
+  refetchDays: () => Promise<void>;
   canEdit: boolean;
   editingItem: { dayId?: string; item: Partial<TripItem> } | null;
   setEditingItem: (v: { dayId?: string; item: Partial<TripItem> } | null) => void;
@@ -109,15 +110,22 @@ export function TripProvider({
   const [mapModalItems, setMapModalItems] = useState<TripItem[] | null>(null);
   const csvInputRef = useRef<HTMLInputElement>(null);
 
+  const refetchDays = useCallback(async () => {
+    setDaysLoading(true);
+    try {
+      const fetched = await api.fetchDays(trip.id);
+      setDays(fetched);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setDaysLoading(false);
+    }
+  }, [trip.id]);
+
   // Fetch days when trip changes
   useEffect(() => {
-    setDaysLoading(true);
-    api
-      .fetchDays(trip.id)
-      .then(setDays)
-      .catch(console.error)
-      .finally(() => setDaysLoading(false));
-  }, [trip.id]);
+    refetchDays();
+  }, [refetchDays]);
 
   // Clock
   useEffect(() => {
@@ -508,6 +516,7 @@ export function TripProvider({
         days,
         setDays,
         daysLoading,
+        refetchDays,
         canEdit,
         editingItem,
         setEditingItem,
