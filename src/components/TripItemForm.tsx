@@ -82,6 +82,25 @@ export const TripItemForm = ({
     setSyncing(true);
     try {
       let url = formData.mapLink;
+
+      // Step 0: AMap short links carry lat/lng directly once resolved server-side
+      if (/surl\.amap\.com/.test(url)) {
+        try {
+          const resolved = await api.resolveAmapUrl(url);
+          setFormData((prev) => ({
+            ...prev,
+            lat: resolved.latitude,
+            lng: resolved.longitude,
+            ...(!prev.location && resolved.name
+              ? { location: resolved.name }
+              : {}),
+          }));
+          return;
+        } catch {
+          // fall through to the generic resolution strategies below
+        }
+      }
+
       let coords = extractCoordsFromUrl(url);
       let place = extractPlaceFromUrl(url);
 
