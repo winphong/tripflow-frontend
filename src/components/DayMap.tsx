@@ -95,9 +95,9 @@ export const DayMap = ({ items }: DayMapProps) => {
           >
             <Popup className="dark-popup">
               <div className="p-1">
-                <p className="font-bold text-zinc-900 m-0">{item.activity}</p>
-                <p className="text-xs text-zinc-500 m-0">{item.time}</p>
-                <p className="text-xs text-zinc-400 m-0">{item.location}</p>
+                <p className="font-bold text-gray-900 m-0">{item.activity}</p>
+                <p className="text-xs text-gray-500 m-0">{item.time}</p>
+                <p className="text-xs text-gray-400 m-0">{item.location}</p>
               </div>
             </Popup>
           </Marker>
