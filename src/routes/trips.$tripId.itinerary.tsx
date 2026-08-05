@@ -27,7 +27,7 @@ function ItineraryView() {
     <div className="max-w-3xl mx-auto space-y-8">
       {days.map((day, idx) => (
         <div key={day.id} className="relative">
-          <div className="flex items-center gap-3 mb-4">
+          <div className="top-[-16px] md:top-[-36px] z-20 flex items-center gap-3 mb-4 sticky bg-zinc-950/95 backdrop-blur-sm py-2">
             <div className="w-9 h-9 rounded-2xl bg-zinc-900 border border-white/10 flex items-center justify-center text-base font-bold">
               {idx + 1}
             </div>

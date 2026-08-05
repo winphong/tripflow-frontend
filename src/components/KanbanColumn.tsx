@@ -14,7 +14,7 @@ interface KanbanColumnProps {
   day: DayPlan;
   onAddItem: (dayId: string) => void;
   onEditItem: (item: TripItem) => void;
-  onMoveItem: (itemId: string, direction: 'up' | 'down') => void;
+  onMoveItem: (itemId: string, direction: "up" | "down") => void;
   isFirstDay: boolean;
   isLastDay: boolean;
   canEdit: boolean;
@@ -76,7 +76,7 @@ export const KanbanColumn = React.memo(
         ref={setNodeRef}
         className="flex-shrink-0 w-full md:w-80 bg-zinc-900/50 rounded-2xl p-4 flex flex-col border border-white/5 backdrop-blur-sm"
       >
-        <div className="flex items-center justify-between mb-4 px-2">
+        <div className="flex items-center justify-between px-2 sticky top-[-16px] md:top-[-36px] z-20 bg-zinc-950/95 backdrop-blur-sm py-3">
           <div>
             <h3 className="font-bold text-white">
               {format(new Date(day.date), "EEEE")}
@@ -116,8 +116,8 @@ export const KanbanColumn = React.memo(
                 canEdit={canEdit}
                 canMoveUp={index > 0 || !isFirstDay}
                 canMoveDown={index < sortableItems.length - 1 || !isLastDay}
-                onMoveUp={() => onMoveItem(item.id, 'up')}
-                onMoveDown={() => onMoveItem(item.id, 'down')}
+                onMoveUp={() => onMoveItem(item.id, "up")}
+                onMoveDown={() => onMoveItem(item.id, "down")}
               />
             ))}
           </SortableContext>
