@@ -4,6 +4,7 @@ import type {
   AuthResponse,
   Trip,
   TripInvite,
+  AuditLogEntry,
 } from "./types";
 
 const BASE = (import.meta.env.VITE_API_URL ?? "http://localhost:3005") + "/api";
@@ -329,4 +330,13 @@ export async function respondToInvite(
     body: JSON.stringify({ action }),
   });
   await handleResponse<{ ok: boolean }>(res);
+}
+
+// --- Audit Log ---
+
+export async function fetchAuditLog(tripId: string): Promise<AuditLogEntry[]> {
+  const res = await fetch(`${BASE}/trips/${tripId}/audit`, {
+    headers: authHeaders(),
+  });
+  return handleResponse<AuditLogEntry[]>(res);
 }

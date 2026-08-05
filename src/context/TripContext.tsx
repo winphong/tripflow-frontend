@@ -41,6 +41,8 @@ interface TripContextValue {
   setShowTripSetup: (v: boolean) => void;
   showInviteModal: boolean;
   setShowInviteModal: (v: boolean) => void;
+  showAuditLog: boolean;
+  setShowAuditLog: (v: boolean) => void;
   importing: boolean;
   exporting: boolean;
   showImportWarning: boolean;
@@ -102,6 +104,7 @@ export function TripProvider({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [showTripSetup, setShowTripSetup] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
+  const [showAuditLog, setShowAuditLog] = useState(false);
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [showImportWarning, setShowImportWarning] = useState(false);
@@ -526,6 +529,8 @@ export function TripProvider({
         setShowTripSetup,
         showInviteModal,
         setShowInviteModal,
+        showAuditLog,
+        setShowAuditLog,
         importing,
         exporting,
         showImportWarning,

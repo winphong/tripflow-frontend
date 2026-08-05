@@ -23,6 +23,7 @@ import {
   Users,
   AlertTriangle,
   RefreshCw,
+  History,
 } from "lucide-react";
 import { tripsRoute } from "./trips";
 import { TripProvider, useTripContext } from "../context/TripContext";
@@ -31,6 +32,7 @@ import { SidebarItem } from "../components/SidebarItem";
 import { TripItemForm } from "../components/TripItemForm";
 import { TripSetupModal } from "../components/TripSetupModal";
 import { InviteModal } from "../components/InviteModal";
+import { AuditLogModal } from "../components/AuditLogModal";
 import { Modal } from "../components/Modal";
 import { downloadExcelTemplate } from "../utils/excel";
 import * as api from "../api";
@@ -77,6 +79,8 @@ function TripShell() {
     setShowTripSetup,
     showInviteModal,
     setShowInviteModal,
+    showAuditLog,
+    setShowAuditLog,
     importing,
     exporting,
     showImportWarning,
@@ -182,6 +186,13 @@ function TripShell() {
               <span>Members</span>
             </button>
           )}
+          <button
+            onClick={() => setShowAuditLog(true)}
+            className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full cursor-pointer"
+          >
+            <History size={16} />
+            <span>Activity Log</span>
+          </button>
           <button
             onClick={downloadExcelTemplate}
             className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors w-full cursor-pointer"
@@ -293,6 +304,16 @@ function TripShell() {
               )}
               <button
                 onClick={() => {
+                  setShowAuditLog(true);
+                  setIsMobileMenuOpen(false);
+                }}
+                className="flex items-center gap-2 text-sm text-zinc-400 hover:text-white transition-colors cursor-pointer"
+              >
+                <History size={14} />
+                Activity Log
+              </button>
+              <button
+                onClick={() => {
                   downloadExcelTemplate();
                   setIsMobileMenuOpen(false);
                 }}
@@ -372,6 +393,13 @@ function TripShell() {
               </button>
             )}
             <button
+              onClick={() => setShowAuditLog(true)}
+              className="p-2 text-zinc-400 hover:text-white transition-colors rounded-lg hover:bg-white/5 cursor-pointer"
+              title="Activity log"
+            >
+              <History size={18} />
+            </button>
+            <button
               onClick={() => setIsDark((d) => !d)}
               className="p-2 text-zinc-400 hover:text-white transition-colors rounded-lg hover:bg-white/5 cursor-pointer"
               title={isDark ? "Switch to light mode" : "Switch to dark mode"}
@@ -434,6 +462,11 @@ function TripShell() {
           tripId={tripId}
           onClose={() => setShowInviteModal(false)}
         />
+      )}
+
+      {/* Audit Log Modal */}
+      {showAuditLog && (
+        <AuditLogModal tripId={tripId} onClose={() => setShowAuditLog(false)} />
       )}
 
       {/* Import Warning Modal */}
