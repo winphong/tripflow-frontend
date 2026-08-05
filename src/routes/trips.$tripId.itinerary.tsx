@@ -75,8 +75,12 @@ function ItineraryView() {
         </div>
       ))}
       {mapModalItems && (
-        <Modal onClose={() => setMapModalItems(null)} className="max-w-lg">
-          <div className="h-[60vh] w-full min-w-[300px]">
+        <Modal
+          onClose={() => setMapModalItems(null)}
+          className="max-w-[90vw] overflow-visible
+"
+        >
+          <div className="h-[80vh] w-full min-w-[300px]">
             <DayMap items={mapModalItems} />
           </div>
         </Modal>
