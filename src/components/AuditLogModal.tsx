@@ -21,20 +21,43 @@ interface AuditLogModalProps {
   onClose: () => void;
 }
 
-function changedFields(
+function formatValue(v: unknown): string {
+  if (v === undefined || v === null || v === "") return "—";
+  return String(v);
+}
+
+function changedFieldDiffs(
   before: Record<string, unknown> | null | undefined,
   after: Record<string, unknown> | null | undefined,
-): string[] {
+): { field: string; before: unknown; after: unknown }[] {
   const keys = new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]);
   keys.delete("id");
-  return [...keys].filter(
-    (k) => JSON.stringify(before?.[k]) !== JSON.stringify(after?.[k]),
+  return [...keys]
+    .filter((k) => JSON.stringify(before?.[k]) !== JSON.stringify(after?.[k]))
+    .map((k) => ({ field: k, before: before?.[k], after: after?.[k] }));
+}
+
+function DiffList({
+  diffs,
+}: {
+  diffs: { field: string; before: unknown; after: unknown }[];
+}) {
+  return (
+    <div className="text-xs text-zinc-500 mt-1 space-y-0.5">
+      {diffs.map((d) => (
+        <div key={d.field}>
+          <span className="text-zinc-600">{d.field}:</span>{" "}
+          {formatValue(d.before)} → {formatValue(d.after)}
+        </div>
+      ))}
+    </div>
   );
 }
 
 function describeEntry(entry: AuditLogEntry): {
   icon: React.ReactNode;
   text: string;
+  detail?: React.ReactNode;
 } {
   const d = entry.details ?? {};
   switch (entry.action) {
@@ -59,10 +82,11 @@ function describeEntry(entry: AuditLogEntry): {
     case "update_item": {
       const before = d.before as Record<string, unknown> | null | undefined;
       const after = d.after as Record<string, unknown> | null | undefined;
-      const fields = changedFields(before, after);
+      const diffs = changedFieldDiffs(before, after);
       return {
         icon: <Pencil size={14} />,
-        text: fields.length > 0 ? `updated an item (${fields.join(", ")})` : "updated an item",
+        text: "updated an item",
+        detail: diffs.length > 0 ? <DiffList diffs={diffs} /> : undefined,
       };
     }
     case "delete_item": {
@@ -72,10 +96,42 @@ function describeEntry(entry: AuditLogEntry): {
         text: item?.activity ? `deleted "${item.activity}"` : "deleted an item",
       };
     }
-    case "reorder_items":
-      return { icon: <ListOrdered size={14} />, text: "reordered items" };
-    case "move_item":
-      return { icon: <ArrowRightLeft size={14} />, text: "moved an item to another day" };
+    case "reorder_items": {
+      const before = (d.before as { id: string; activity: string }[] | undefined) ?? [];
+      const after = (d.after as { id: string; activity: string }[] | undefined) ?? [];
+      const hasOrder = before.length > 0 && after.length > 0;
+      return {
+        icon: <ListOrdered size={14} />,
+        text: "reordered items",
+        detail: hasOrder ? (
+          <div className="text-xs text-zinc-500 mt-1 space-y-0.5">
+            <div>
+              <span className="text-zinc-600">before:</span>{" "}
+              {before.map((i) => i.activity).join(" → ")}
+            </div>
+            <div>
+              <span className="text-zinc-600">after:</span>{" "}
+              {after.map((i) => i.activity).join(" → ")}
+            </div>
+          </div>
+        ) : undefined,
+      };
+    }
+    case "move_item": {
+      const item = d.item as TripItem | undefined;
+      const before = d.before as { dayId?: string; date?: string; index?: number } | undefined;
+      const after = d.after as { dayId?: string; date?: string; index?: number } | undefined;
+      const hasDates = before?.date && after?.date;
+      return {
+        icon: <ArrowRightLeft size={14} />,
+        text: item?.activity
+          ? `moved "${item.activity}" to another day`
+          : "moved an item to another day",
+        detail: hasDates ? (
+          <DiffList diffs={[{ field: "day", before: before!.date, after: after!.date }]} />
+        ) : undefined,
+      };
+    }
     case "import_csv":
       return {
         icon: <Upload size={14} />,
@@ -138,7 +194,7 @@ export function AuditLogModal({ tripId, onClose }: AuditLogModalProps) {
         {!loading && !error && entries.length > 0 && (
           <div className="space-y-2 max-h-96 overflow-y-auto">
             {entries.map((entry) => {
-              const { icon, text } = describeEntry(entry);
+              const { icon, text, detail } = describeEntry(entry);
               return (
                 <div
                   key={entry.id}
@@ -152,6 +208,7 @@ export function AuditLogModal({ tripId, onClose }: AuditLogModalProps) {
                       <span className="font-semibold text-white">{entry.userEmail}</span>{" "}
                       {text}
                     </p>
+                    {detail}
                     <p className="text-xs text-zinc-500 mt-0.5">
                       {new Date(entry.createdAt).toLocaleString()}
                     </p>
