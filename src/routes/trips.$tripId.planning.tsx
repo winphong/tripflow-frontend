@@ -84,7 +84,7 @@ function PlanningView() {
           </button>
         </div>
       )}
-      <div className="flex flex-col md:flex-row gap-6 pb-8 md:min-h-full md:overflow-x-auto">
+      <div className="flex flex-col md:flex-row gap-6 pb-8 md:h-full md:overflow-x-auto">
         {days.map((day, index) => (
           <KanbanColumn
             key={day.id}
